@@ -13,11 +13,18 @@ struct SkinScanView: View {
     @State private var cachedResultExists: Bool? = nil
     @State private var showHelpTips = false
 
-    // إعلان المكافأة (Rewarded): بوابة الفحص الإضافي
+    // إعلان المكافأة (Rewarded): بعد الفحص المجاني، الإعلان بيطلع أول وبعده الكاميرا
     @State private var isPremium: Bool? = nil
-    @State private var pendingImageBase64: String? = nil
-    @State private var showAdGate = false
-    @State private var adGateMessage: String? = nil
+    @State private var showGalleryPicker = false
+    @State private var adBypassOnce = false   // الإعلان ما اشتغل لسبب تقني: ما منعاقبها
+    @State private var quotaTick = 0          // بنغيّره عشان الشاشة تعيد حساب الملاحظة
+
+    /// لازم تشوف إعلان قبل الفحص الجاي؟
+    private var needsAd: Bool {
+        _ = quotaTick
+        if isPremium == true || !RewardedAdManager.shared.isConfigured { return false }
+        return !ScanQuota.hasFreeScan && !ScanQuota.hasAdCredit && !adBypassOnce
+    }
     
     var body: some View {
         ZStack {
@@ -132,9 +139,24 @@ struct SkinScanView: View {
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, 40)
                     }
+
+                    // ملاحظة: الفحص المجاني لليوم خلص، والفحص الجاي بعد إعلان قصير
+                    if needsAd {
+                        HStack(spacing: 6) {
+                            Image(systemName: "play.rectangle.fill")
+                            Text(L("scanad_note_free_used"))
+                        }
+                        .font(.custom("Tajawal-Medium", size: 13))
+                        .foregroundColor(Color(red: 251/255, green: 191/255, blue: 36/255))
+                        .multilineTextAlignment(.center)
+                        .padding(.vertical, 8).padding(.horizontal, 14)
+                        .background(Color(red: 251/255, green: 191/255, blue: 36/255).opacity(0.12))
+                        .cornerRadius(10)
+                        .padding(.horizontal, 30)
+                    }
                     
                     HStack(spacing: 40) {
-                        Button(action: {}) {
+                        Button(action: { openAfterAdIfNeeded { showGalleryPicker = true } }) {
                             Image(systemName: "photo.on.rectangle")
                                 .font(.system(size: 22))
                                 .foregroundColor(.white)
@@ -142,17 +164,12 @@ struct SkinScanView: View {
                                 .background(Color.white.opacity(0.1))
                                 .clipShape(Circle())
                         }
-                        .overlay(
-                            PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
-                                Color.clear
-                            }
-                            .frame(width: 50, height: 50)
-                        )
+                        .photosPicker(isPresented: $showGalleryPicker, selection: $selectedPhotoItem, matching: .images)
                         
                         // Capture Button
                         Button(action: {
                             if CameraAvailability.isAvailable {
-                                showCamera = true
+                                openAfterAdIfNeeded { showCamera = true }
                             } else {
                                 errorMessage = L("scan_camera_unavailable")
                             }
@@ -224,16 +241,6 @@ struct SkinScanView: View {
                 }
             }
         }
-        // تنبيه صغير قبل الفحص: "شوفي إعلان قصير عشان نبلّش الفحص"
-        .alert(L("scanad_alert_title"), isPresented: $showAdGate) {
-            Button(L("scanad_alert_watch")) {
-                // نستنى التنبيه يختفي قبل ما نعرض الإعلان، وإلا iOS ما بيقبل يعرضه
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { watchRewardedAdThenScan() }
-            }
-            Button(L("scanad_alert_cancel"), role: .cancel) { closeAdGate() }
-        } message: {
-            Text(adGateMessage ?? L("scanad_alert_body"))
-        }
         .onChange(of: selectedPhotoItem) { newItem in
             guard let newItem = newItem else { return }
             Task { await handleSelectedPhoto(newItem) }
@@ -289,59 +296,49 @@ struct SkinScanView: View {
     private enum ScanKind { case unlimited, free, adCredit }
 
     private func startScan(_ base64: String) {
-        // Premium، أو ما في معرّف إعلان مكافأة (نسخة المتجر قبل ما نحطه) → فحص عادي بدون أي بوابة
         if isPremium == true || !RewardedAdManager.shared.isConfigured {
             runScan(base64, kind: .unlimited)
         } else if ScanQuota.hasFreeScan {
             runScan(base64, kind: .free)
         } else if ScanQuota.hasAdCredit {
-            runScan(base64, kind: .adCredit) // شافت إعلان قبل والفحص ما زبط، فما منطلب إعلان تاني
+            runScan(base64, kind: .adCredit) // شافت الإعلان قبل ما تفتح الكاميرا
         } else {
-            pendingImageBase64 = base64
-            adGateMessage = nil
-            RewardedAdManager.shared.preload()
-            showAdGate = true
+            adBypassOnce = false
+            runScan(base64, kind: .unlimited) // الإعلان ما اشتغل، فما منوقفها
         }
     }
 
-    private func watchRewardedAdThenScan() {
-        guard let base64 = pendingImageBase64 else { closeAdGate(); return }
-        adGateMessage = nil
+    /// إذا لازم إعلان: منعرضه أول، ولما تكمّله منفتح الكاميرا/المعرض. وإلا منفتحهم فوراً.
+    private func openAfterAdIfNeeded(_ open: @escaping () -> Void) {
+        errorMessage = nil
+        guard needsAd else { open(); return }
 
         let shown = RewardedAdManager.shared.present(
             onReward: {
-                // استحقت المكافأة: منبلّش التحليل فوراً، وهي لسا عم تسكّر الإعلان
                 ScanQuota.grantAdCredit()
-                pendingImageBase64 = nil
-                runScan(base64, kind: .adCredit)
+                quotaTick += 1
             },
             onFinish: { outcome in
                 switch outcome {
                 case .earned:
-                    break // التحليل بلّش أصلاً لحظة المكافأة
+                    // نستنى الإعلان يختفي عن الشاشة قبل ما نفتح الكاميرا
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { open() }
                 case .closedEarly:
-                    // سكّرت الإعلان قبل ما يخلص: منرجّع التنبيه ومنوضّحلها إنه لازم تكمّله
-                    adGateMessage = L("scanad_not_finished")
-                    showAdGate = true
+                    errorMessage = L("scanad_not_finished")
                 case .failedToShow:
-                    // الإعلان ما انعرض لسبب تقني: ما منعاقبها، الفحص بيكمّل عادي
-                    pendingImageBase64 = nil
-                    runScan(base64, kind: .unlimited)
+                    adBypassOnce = true
+                    quotaTick += 1
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { open() }
                 }
             }
         )
-
         if !shown {
-            // الإعلان مش جاهز (نت ضعيف مثلاً): ما منوقفها، الفحص بيكمّل عادي
-            pendingImageBase64 = nil
-            runScan(base64, kind: .unlimited)
+            // الإعلان مش جاهز (نت ضعيف مثلاً): ما منوقفها
+            adBypassOnce = true
+            quotaTick += 1
             RewardedAdManager.shared.preload()
+            open()
         }
-    }
-
-    private func closeAdGate() {
-        pendingImageBase64 = nil
-        adGateMessage = nil
     }
 
     private func runScan(_ base64: String, kind: ScanKind) {
@@ -362,6 +359,7 @@ struct SkinScanView: View {
                 case .adCredit: ScanQuota.consumeAdCredit()
                 case .unlimited: break
                 }
+                quotaTick += 1
                 scanResult = scan
                 cachedResultExists = true
             case .failure(let message):

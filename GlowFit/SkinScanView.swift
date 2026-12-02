@@ -234,6 +234,7 @@ struct SkinScanView: View {
         .onAppear {
             cachedResultExists = GlowFitAPI.getLastCachedScanResult() != nil
             RewardedAdManager.shared.preload() // نجهّز الإعلان من هلأ عشان يطلع فوراً وقت الحاجة
+            ScanQuota.refreshFromServer { quotaTick += 1 } // عدد فحوصات اليوم من السيرفر
             if isPremium == nil {
                 GlowFitAPI.fetchMyProfile { result in
                     if case .success(let profile) = result {
@@ -381,6 +382,7 @@ struct SkinScanView: View {
                 case .adCredit: ScanQuota.consumeAdCredit()
                 case .unlimited: break
                 }
+                ScanQuota.serverScansToday += 1
                 quotaTick += 1
                 scanResult = scan
                 cachedResultExists = true

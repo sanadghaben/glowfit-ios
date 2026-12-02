@@ -21,6 +21,13 @@ struct SkinScanView: View {
     @State private var showAdPrompt = false   // رسالة "للحصول على فحص آخر شوفي إعلان مجاني"
     @State private var pendingOpen: (() -> Void)? = nil
 
+    /// شافت إعلان والفحص المفتوح لسا ما انستخدم؟
+    private var hasPendingAdCredit: Bool {
+        _ = quotaTick
+        if isPremium == true { return false }
+        return !ScanQuota.hasFreeScan && ScanQuota.hasAdCredit
+    }
+
     /// لازم تشوف إعلان قبل الفحص الجاي؟
     private var needsAd: Bool {
         _ = quotaTick
@@ -140,6 +147,22 @@ struct SkinScanView: View {
                             .foregroundColor(Color.white.opacity(0.6))
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, 40)
+                    }
+
+                    // ملاحظة خضرا: شافت إعلان قبل وما استخدمت الفحص لسا (مثلاً سكّرت الكاميرا)
+                    if hasPendingAdCredit {
+                        HStack(alignment: .top, spacing: 6) {
+                            Image(systemName: "checkmark.seal.fill")
+                            Text(L("scanad_note_credit_ready"))
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .font(.custom("Tajawal-Medium", size: 13))
+                        .foregroundColor(Color(red: 74/255, green: 222/255, blue: 128/255))
+                        .multilineTextAlignment(.center)
+                        .padding(.vertical, 8).padding(.horizontal, 14)
+                        .background(Color(red: 74/255, green: 222/255, blue: 128/255).opacity(0.12))
+                        .cornerRadius(10)
+                        .padding(.horizontal, 30)
                     }
 
                     // ملاحظة: الفحص المجاني لليوم خلص، والفحص الجاي بعد إعلان قصير

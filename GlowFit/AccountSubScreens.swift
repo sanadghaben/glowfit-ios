@@ -262,13 +262,13 @@ struct NotificationsSettingsView: View {
     var body: some View {
         AccountSheet(title: L("notif_settings_title")) {
             VStack(spacing: 0) {
-                NotifToggleRow(icon: "sun.max.fill", iconColor: .orange,  title: L("notif_pref_daily_title"), subtitle: L("notif_pref_daily_sub") isOn: $dailyReminder)
+                NotifToggleRow(icon: "sun.max.fill", iconColor: .orange,  title: L("notif_pref_daily_title"), subtitle: L("notif_pref_daily_sub"), isOn: $dailyReminder)
                 Divider().background(Color.white.opacity(0.05))
-                NotifToggleRow(icon: "camera.fill",  iconColor: .purple,  title: L("notif_pref_scan_title"), subtitle: L("notif_pref_scan_sub") isOn: $scanReminder)
+                NotifToggleRow(icon: "camera.fill",  iconColor: .purple,  title: L("notif_pref_scan_title"), subtitle: L("notif_pref_scan_sub"), isOn: $scanReminder)
                 Divider().background(Color.white.opacity(0.05))
-                NotifToggleRow(icon: "sparkles",     iconColor: .pink,    title: L("notif_pref_ai_title"), subtitle: L("notif_pref_ai_sub") isOn: $aiInsights)
+                NotifToggleRow(icon: "sparkles",     iconColor: .pink,    title: L("notif_pref_ai_title"), subtitle: L("notif_pref_ai_sub"), isOn: $aiInsights)
                 Divider().background(Color.white.opacity(0.05))
-                NotifToggleRow(icon: "bag.fill",     iconColor: .blue,    title: L("notif_pref_products_title"), subtitle: L("notif_pref_products_sub") isOn: $productUpdates)
+                NotifToggleRow(icon: "bag.fill",     iconColor: .blue,    title: L("notif_pref_products_title"), subtitle: L("notif_pref_products_sub"), isOn: $productUpdates)
             }
             .background(Color.white.opacity(0.03)).cornerRadius(16)
             .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.white.opacity(0.06), lineWidth: 1))

@@ -95,8 +95,31 @@ extension GlowFitAPI {
             request.timeoutInterval = timeout
             request.httpBody = try? JSONSerialization.data(withJSONObject: body)
 
-            URLSession.shared.dataTask(with: request) { data, _, error in
+            send(request, retriesLeft: 2, done: done)
+        }
+    }
+
+    /// جلسة خاصة بالماسح: ما بتعيد استخدام اتصالات قديمة نايمة (سبب خطأ "The network connection was lost")
+    private static let scanSession: URLSession = {
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = 60
+        config.waitsForConnectivity = true
+        return URLSession(configuration: config)
+    }()
+
+    private static func send(_ request: URLRequest, retriesLeft: Int,
+                             done: @escaping (Result<[String: Any], IngredientScanFailure>) -> Void) {
+            scanSession.dataTask(with: request) { data, _, error in
                 if let error = error {
+                    let code = (error as? URLError)?.code
+                    print("🧴 ingredient-scan error:", error)
+                    // الاتصال انقطع بالنص: منجرّب كمان مرة بعد ثانية
+                    if retriesLeft > 0, code == .networkConnectionLost || code == .timedOut || code == .cannotConnectToHost {
+                        DispatchQueue.global().asyncAfter(deadline: .now() + 1) {
+                            send(request, retriesLeft: retriesLeft - 1, done: done)
+                        }
+                        return
+                    }
                     done(.failure(.message(String(format: L("api_network_error"), error.localizedDescription)))); return
                 }
                 guard let data = data,
@@ -114,6 +137,5 @@ extension GlowFitAPI {
                 }
                 done(.success(json))
             }.resume()
-        }
     }
 }

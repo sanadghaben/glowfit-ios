@@ -17,6 +17,8 @@ struct IngredientScannerView: View {
     @State private var showCameraPicker = false
     @State private var galleryItem: PhotosPickerItem?
     @State private var ingredients: [String] = []
+    @State private var source: IngredientSource = .label
+    @State private var productName: String = ""
     @State private var result: IngredientScanResult?
     @State private var alertText: String?
     // نسخة محلية لعرض "مسحتك المجانية جاهزة" بس — القرار الحقيقي عند الخادم
@@ -44,7 +46,7 @@ struct IngredientScannerView: View {
             case .reading:
                 ScannerAnalyzingStep(textKey: "ingscan_reading")
             case .review:
-                ScannerReviewStep(ingredients: $ingredients,
+                ScannerReviewStep(ingredients: $ingredients, source: source, productName: productName,
                                   onBack: { step = .camera },
                                   onAnalyze: { analyze(rewarded: false) })
             case .gate:
@@ -55,7 +57,8 @@ struct IngredientScannerView: View {
                 ScannerAnalyzingStep(textKey: "ingscan_analyzing")
             case .result:
                 if let result {
-                    ScannerResultStep(result: result, onNew: { step = .camera }, onClose: { dismiss() })
+                    ScannerResultStep(result: result, source: source, productName: productName,
+                                      onNew: { step = .camera }, onClose: { dismiss() })
                 }
             case .error:
                 ScannerErrorStep(onRetry: { step = .camera }, onClose: { dismiss() })
@@ -94,8 +97,10 @@ struct IngredientScannerView: View {
         let base64 = Self.encode(image, maxDimension: 1600, quality: 0.7)
         GlowFitAPI.ingredientExtract(imageBase64: base64) { res in
             switch res {
-            case .success(let list):
-                ingredients = list
+            case .success(let extracted):
+                ingredients = extracted.names
+                source = extracted.source
+                productName = extracted.product
                 step = .review
             case .failure(.unreadable):
                 step = .error
@@ -321,6 +326,8 @@ private struct ScannerFrameCorners: View {
 
 private struct ScannerReviewStep: View {
     @Binding var ingredients: [String]
+    let source: IngredientSource
+    let productName: String
     let onBack: () -> Void
     let onAnalyze: () -> Void
 
@@ -339,6 +346,8 @@ private struct ScannerReviewStep: View {
             Text(L("ingscan_review_sub"))
                 .font(.custom("Tajawal-Regular", size: 14)).foregroundColor(AuthColors.textSecondary)
                 .multilineTextAlignment(.center).padding(.horizontal, 32).padding(.top, 14)
+
+            ScannerSourceNote(source: source, productName: productName).padding(.horizontal, 20).padding(.top, 10)
 
             ScrollView {
                 CardBox {
@@ -448,6 +457,8 @@ private struct ScannerAnalyzingStep: View {
 
 private struct ScannerResultStep: View {
     let result: IngredientScanResult
+    let source: IngredientSource
+    let productName: String
     let onNew: () -> Void
     let onClose: () -> Void
     @State private var open: Set<String> = []
@@ -465,7 +476,8 @@ private struct ScannerResultStep: View {
 
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 14) {
-                    ring.padding(.top, 14)
+                    ScannerSourceNote(source: source, productName: productName).padding(.top, 10)
+                    ring.padding(.top, 4)
                     Text(L(result.verdict.titleKey)).font(.custom("Tajawal-Bold", size: 22)).foregroundColor(result.verdict.color)
                     Text(L(result.skinTypeKnown ? "ingscan_result_sub" : "ingscan_result_no_skin_type"))
                         .font(.custom("Tajawal-Regular", size: 13)).foregroundColor(AuthColors.textSecondary)
@@ -583,5 +595,45 @@ private struct ScannerErrorStep: View {
             GradientButton(title: L("ingscan_retry"), icon: "camera", action: onRetry)
                 .padding(.horizontal, 20).padding(.bottom, 24)
         }
+    }
+}
+
+// MARK: - منين إجت المكونات (اسم المنتج + ملاحظة إذا تقريبية)
+
+private struct ScannerSourceNote: View {
+    let source: IngredientSource
+    let productName: String
+
+    private var color: Color {
+        switch source {
+        case .label: return IngredientLevel.good.color
+        case .database: return Color(red: 96/255, green: 165/255, blue: 250/255)
+        case .estimate: return IngredientLevel.caution.color
+        }
+    }
+    private var key: String {
+        switch source {
+        case .label: return "ingscan_source_label"
+        case .database: return "ingscan_source_database"
+        case .estimate: return "ingscan_source_estimate"
+        }
+    }
+
+    var body: some View {
+        VStack(spacing: 4) {
+            if !productName.isEmpty {
+                Text(productName).font(.custom("Tajawal-Bold", size: 15)).foregroundColor(.white)
+                    .multilineTextAlignment(.center)
+            }
+            HStack(alignment: .top, spacing: 6) {
+                Image(systemName: source == .estimate ? "exclamationmark.triangle.fill" : "checkmark.seal.fill")
+                Text(L(key)).fixedSize(horizontal: false, vertical: true)
+            }
+            .font(.custom("Tajawal-Medium", size: 12)).foregroundColor(color)
+            .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 8).padding(.horizontal, 12)
+        .background(color.opacity(0.1)).cornerRadius(12)
     }
 }

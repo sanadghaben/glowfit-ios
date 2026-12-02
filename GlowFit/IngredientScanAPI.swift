@@ -25,20 +25,36 @@ enum IngredientScanFailure: Error {
     }
 }
 
+/// منين إجت قائمة المكونات
+enum IngredientSource: String {
+    case label      // من الصورة نفسها (الأدق)
+    case database   // من قاعدة بيانات المنتجات حسب الاسم
+    case estimate   // تقدير من اسم المنتج (تقريبي)
+}
+
+struct ExtractedIngredients {
+    let names: [String]
+    let source: IngredientSource
+    let product: String
+}
+
 extension GlowFitAPI {
 
     private static var scanLang: String { AppLanguage.isArabic ? "ar" : "en" }
 
     /// الصورة (base64) ← قائمة أسماء المكونات
     static func ingredientExtract(imageBase64: String,
-                                  completion: @escaping (Result<[String], IngredientScanFailure>) -> Void) {
+                                  completion: @escaping (Result<ExtractedIngredients, IngredientScanFailure>) -> Void) {
         callIngredientScan(["action": "extract", "image_base64": imageBase64, "lang": scanLang],
                            timeout: 60) { result in
             switch result {
             case .failure(let f): completion(.failure(f))
             case .success(let json):
                 let list = (json["ingredients"] as? [String]) ?? []
-                completion(list.isEmpty ? .failure(.unreadable) : .success(list))
+                let source = IngredientSource(rawValue: json["source"] as? String ?? "") ?? .label
+                let product = json["product"] as? String ?? ""
+                completion(list.isEmpty ? .failure(.unreadable)
+                           : .success(ExtractedIngredients(names: list, source: source, product: product)))
             }
         }
     }

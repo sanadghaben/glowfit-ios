@@ -154,7 +154,7 @@ struct SkinScanView: View {
                             if CameraAvailability.isAvailable {
                                 showCamera = true
                             } else {
-                                errorMessage = "الكاميرا مش متوفرة على هذا الجهاز (المحاكي مثلاً)، استخدمي زر المعرض."
+                                errorMessage = L("scan_camera_unavailable")
                             }
                         }) {
                             ZStack {
@@ -266,7 +266,7 @@ struct SkinScanView: View {
             guard let data = try await item.loadTransferable(type: Data.self),
                   let uiImage = UIImage(data: data) else {
                 await MainActor.run {
-                    errorMessage = "تعذّر قراءة الصورة، جرّبي صورة تانية"
+                    errorMessage = L("scan_image_read_failed")
                     selectedPhotoItem = nil
                 }
                 return
@@ -278,7 +278,7 @@ struct SkinScanView: View {
             }
         } catch {
             await MainActor.run {
-                errorMessage = "صار خطأ أثناء تحميل الصورة"
+                errorMessage = L("scan_image_load_error")
                 selectedPhotoItem = nil
             }
         }
@@ -403,10 +403,6 @@ struct SkinScanResultView: View {
     let result: GlowFitAPI.SkinScanResult
     let onDismiss: () -> Void
 
-    private let skinLabels: [String: String] = [
-        "دهنية": "دهنية", "جافة": "جافة", "مختلطة": "مختلطة", "عادية": "عادية", "حساسة": "حساسة"
-    ]
-
     var body: some View {
         ZStack {
             AuthColors.background.ignoresSafeArea()
@@ -469,7 +465,7 @@ struct SkinScanResultView: View {
                     }
 
                     if let type = result.type_skin {
-                        Text(type)
+                        Text(DataLabels.skinType(type))
                             .font(.custom("Tajawal-Bold", size: 18))
                             .foregroundColor(AuthColors.primaryPink)
                             .padding(.horizontal, 20).padding(.vertical, 8)
@@ -492,13 +488,13 @@ struct SkinScanResultView: View {
                     }
 
                     VStack(spacing: 14) {
-                        metricRow("💧 مستوى الترطيب", result.moisture_level != nil ? "\(result.moisture_level!)%" : nil)
-                        metricRow("🕳 حالة المسام", result.pores_condition)
-                        metricRow("👁 الهالات السوداء", result.dark_circles_percentage != nil ? "\(result.dark_circles_percentage!)%" : nil)
-                        metricRow("🟤 التصبغات", result.pigmentation)
-                        metricRow("✨ حساسية البشرة", result.sensitivity)
-                        metricRow("🔴 نسبة الحبوب", result.acne_percentage != nil ? "\(result.acne_percentage!)%" : nil)
-                        metricRow("〰️ الخطوط الدقيقة", result.fine_lines_percentage != nil ? "\(result.fine_lines_percentage!)%" : nil)
+                        metricRow("💧 \(L("metric_moisture"))", result.moisture_level != nil ? "\(result.moisture_level!)%" : nil)
+                        metricRow("🕳 \(L("metric_pores"))", result.pores_condition)
+                        metricRow("👁 \(L("metric_dark_circles"))", result.dark_circles_percentage != nil ? "\(result.dark_circles_percentage!)%" : nil)
+                        metricRow("🟤 \(L("metric_pigmentation"))", result.pigmentation)
+                        metricRow("✨ \(L("metric_sensitivity"))", result.sensitivity)
+                        metricRow("🔴 \(L("metric_acne_percent"))", result.acne_percentage != nil ? "\(result.acne_percentage!)%" : nil)
+                        metricRow("〰️ \(L("metric_fine_lines"))", result.fine_lines_percentage != nil ? "\(result.fine_lines_percentage!)%" : nil)
                     }
                     .padding(20)
                     .background(Color.white.opacity(0.04))

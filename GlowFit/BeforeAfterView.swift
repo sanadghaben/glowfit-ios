@@ -36,7 +36,7 @@ struct BeforeAfterView: View {
                     HStack(spacing: 8) {
                         ForEach(1..<scans.count, id: \.self) { i in
                             Button(action: { withAnimation { selectedIndex = i } }) {
-                                Text(i == scans.count - 1 ? "أول فحص" : GlowFitAPI.humanRelativeDate(scans[i].created_at))
+                                Text(i == scans.count - 1 ? L("before_after_first_scan") : GlowFitAPI.humanRelativeDate(scans[i].created_at))
                                     .font(.custom("Tajawal-Medium", size: 13))
                                     .foregroundColor(selectedIndex == i ? .white : Color.white.opacity(0.4))
                                     .padding(.horizontal, 14).padding(.vertical, 8)
@@ -173,16 +173,16 @@ struct BeforeAfterView: View {
     @ViewBuilder
     private func improvementRows(before: GlowFitAPI.ScanHistoryItem, after: GlowFitAPI.ScanHistoryItem) -> some View {
         if let b = before.moisture_level, let a = after.moisture_level {
-            ImprovementRow(icon: "💧", label: "الترطيب", before: b, after: a, color: Color(red: 0.29, green: 0.77, blue: 0.50), higherIsBetter: true)
+            ImprovementRow(icon: "💧", label: L("metric_key_moisture"), before: b, after: a, color: Color(red: 0.29, green: 0.77, blue: 0.50), higherIsBetter: true)
         }
         if let b = before.dark_circles_percentage, let a = after.dark_circles_percentage {
-            ImprovementRow(icon: "👁", label: "الهالات السوداء", before: b, after: a, color: Color(red: 0.98, green: 0.75, blue: 0.14), higherIsBetter: false)
+            ImprovementRow(icon: "👁", label: L("metric_dark_circles"), before: b, after: a, color: Color(red: 0.98, green: 0.75, blue: 0.14), higherIsBetter: false)
         }
         if let b = before.acne_percentage, let a = after.acne_percentage {
-            ImprovementRow(icon: "🔴", label: "حب الشباب", before: b, after: a, color: Color(red: 0.97, green: 0.44, blue: 0.44), higherIsBetter: false)
+            ImprovementRow(icon: "🔴", label: L("metric_acne"), before: b, after: a, color: Color(red: 0.97, green: 0.44, blue: 0.44), higherIsBetter: false)
         }
         if let b = before.fine_lines_percentage, let a = after.fine_lines_percentage {
-            ImprovementRow(icon: "〰️", label: "الخطوط الدقيقة", before: b, after: a, color: Color(red: 0.38, green: 0.65, blue: 0.98), higherIsBetter: false)
+            ImprovementRow(icon: "〰️", label: L("metric_fine_lines"), before: b, after: a, color: Color(red: 0.38, green: 0.65, blue: 0.98), higherIsBetter: false)
         }
     }
 

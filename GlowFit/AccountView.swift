@@ -43,7 +43,7 @@ struct AccountView: View {
                         GlowFitAPI.updateNotifications(enabled: newValue) { _ in }
                     }
                     LogoutButton(showAlert: $showLogoutAlert)
-                    Text("GlowFit AI • الإصدار 2.1.0")
+                    Text("GlowFit AI • " + String(format: L("account_version_format"), Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""))
                         .font(.custom("Tajawal-Regular", size: 12))
                         .foregroundColor(Color.white.opacity(0.2))
                         .padding(.bottom, 10)
@@ -64,12 +64,12 @@ struct AccountView: View {
         .sheet(isPresented: $showSkinUpdate)   { SkinTypeUpdateView() }
         .fullScreenCover(isPresented: $showOrders) { OrdersView() }
         .alert(L("account_logout_title"), isPresented: $showLogoutAlert) {
-            Button("تسجيل الخروج", role: .destructive) {
+            Button(L("account_logout"), role: .destructive) {
                 GlowFitAPI.signOut()
                 KeychainHelper.clearCredentials() // نمسح بيانات بصمة الوجه المحفوظة عند تسجيل الخروج الصريح
                 isLoggedIn = false
             }
-            Button("إلغاء", role: .cancel) {}
+            Button(L("cancel_button"), role: .cancel) {}
         } message: { Text(L("account_logout_confirm")) }
         .onAppear(perform: loadProfile)
     }
@@ -225,8 +225,8 @@ struct SkinProfileSection: View {
     ]
 
     private static let skinTypeLabels: [String: String] = [
-        "oily": "دهنية", "dry": "جافة", "combination": "مختلطة",
-        "normal": "عادية", "sensitive": "حساسة"
+        "oily": L("skin_type_oily"), "dry": L("skin_type_dry"), "combination": L("skin_type_combination"),
+        "normal": L("skin_type_normal"), "sensitive": L("skin_type_sensitive")
     ]
 
     var body: some View {
@@ -242,7 +242,7 @@ struct SkinProfileSection: View {
                 }
                 if let skinType = profile?.skin_type, !skinType.isEmpty {
                     FlowLayout(spacing: 10) {
-                        SkinTag(icon: "💧", label: Self.skinTypeLabels[skinType] ?? skinType, isPrimary: true)
+                        SkinTag(icon: "💧", label: Self.skinTypeLabels[skinType] ?? DataLabels.skinType(skinType), isPrimary: true)
                         ForEach(profile?.skin_concerns ?? [], id: \.self) { concern in
                             let info = Self.concernLabels[concern] ?? ("🏷", concern)
                             SkinTag(icon: info.icon, label: info.label, isPrimary: false)

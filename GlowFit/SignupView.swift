@@ -190,10 +190,10 @@ struct SignupView: View {
                         PrimaryButton(title: isLoading ? "" : L("signup_button"), action: {
                             guard !isLoading else { return }
                             withAnimation {
-                                fullNameError = fullName.isEmpty ? "هذا الحقل مطلوب" : nil
-                                emailError = (email.isEmpty || !email.contains("@")) ? "يرجى إدخال بريد إلكتروني صحيح" : nil
-                                phoneError = phone.isEmpty ? "رقم الجوال مطلوب" : nil
-                                passwordError = password.count < 8 ? "كلمة المرور يجب أن تكون 8 أحرف على الأقل" : nil
+                                fullNameError = fullName.isEmpty ? L("error_field_required") : nil
+                                emailError = (email.isEmpty || !email.contains("@")) ? L("error_invalid_email") : nil
+                                phoneError = phone.isEmpty ? L("error_phone_required") : nil
+                                passwordError = password.count < 8 ? L("signup_error_password_length") : nil
                             }
                             
                             if fullNameError == nil && emailError == nil && phoneError == nil && passwordError == nil {

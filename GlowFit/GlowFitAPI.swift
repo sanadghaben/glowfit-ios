@@ -46,16 +46,16 @@ enum GlowFitAPI {
 
     /// وقت نسبي مفهوم بالعربي (زي "قبل 3 أيام"، "قبل ساعتين") بدل النص التقني الخام
     static func humanRelativeDate(_ raw: String) -> String {
-        guard let date = parseSupabaseDate(raw) else { return "منذ فترة" }
+        guard let date = parseSupabaseDate(raw) else { return L("time_a_while_ago") }
         let formatter = RelativeDateTimeFormatter()
-        formatter.locale = Locale(identifier: "ar")
+        formatter.locale = AppLanguage.locale
         formatter.unitsStyle = .full
         return formatter.localizedString(for: date, relativeTo: Date())
     }
 
     // نفس القيم المستخدمة بكل مكان تاني بالمشروع (لوحة التحكم، صفحة الهبوط، SignupView)
     // ⚠️ كل النسخ (Xcode والمتجر) بتتصل بالإنتاج — قرار سند 27 نوفمبر: ما في Staging للآيفون.
-    // الإعلانات بنسخة Xcode بتضل تجريبية (BannerAdView/InterstitialAdManager/RewardedAdManager) عشان نحمي حساب AdMob.
+    // الإعلانات حقيقية بكل النسخ (قرار سند). جهاز سند منسجّله كجهاز تجريبي بـ AppDelegate.testDeviceIDs.
     static let supabaseURL = "https://ojaxkhkbyfkcwgavxihq.supabase.co"
     static let anonKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9qYXhraGtieWZrY3dnYXZ4aWhxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc2NTIxNjQsImV4cCI6MjA5MzIyODE2NH0.g5fsf1h9nQ1E3XpBCKMIVkVb7lMCp0uUc5SLUEdNZpM"
     static let isStaging = false
@@ -356,7 +356,7 @@ enum GlowFitAPI {
                 if (200...299).contains(httpResponse.statusCode) {
                     completion(.success(()))
                 } else {
-                    var msg = "تعذّر إعادة إرسال الرمز"
+                    var msg = L("otp_resend_failed")
                     if let data = data,
                        let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                        let rawMsg = (json["msg"] as? String) ?? (json["error_description"] as? String) {
@@ -1796,15 +1796,15 @@ enum GlowFitAPI {
 
     static func translateAuthError(_ msg: String) -> String {
         if msg.contains("Invalid login credentials") {
-            return "البريد الإلكتروني أو كلمة المرور غير صحيحة"
+            return L("auth_err_invalid_credentials")
         } else if msg.contains("Email not confirmed") {
-            return "لازم تأكدي بريدك الإلكتروني أول (تحققي من رمز OTP)"
+            return L("auth_err_email_not_confirmed")
         } else if msg.contains("Token has expired") || msg.contains("expired") {
-            return "انتهت صلاحية رمز التحقق، اطلبي رمز جديد"
+            return L("auth_err_code_expired")
         } else if msg.contains("Invalid token") || msg.contains("invalid") {
             return L("api_wrong_otp")
         } else if msg.contains("rate limit") {
-            return "تم تجاوز حد الطلبات المسموح، حاولي بعد شوي"
+            return L("auth_err_rate_limit")
         }
         return msg
     }

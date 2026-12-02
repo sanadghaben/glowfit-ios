@@ -93,6 +93,14 @@ enum ReportPeriod: String, CaseIterable {
     case weekly  = "أسبوعي"
     case monthly = "شهري"
     case yearly  = "سنوي"
+
+    var displayName: String {
+        switch self {
+        case .weekly:  return L("report_period_weekly")
+        case .monthly: return L("report_period_monthly")
+        case .yearly:  return L("report_period_yearly")
+        }
+    }
 }
 
 // MARK: - Header
@@ -143,7 +151,7 @@ struct PeriodSelectorView: View {
                         selected = period
                     }
                 }) {
-                    Text(period.rawValue)
+                    Text(period.displayName)
                         .font(.custom("Tajawal-Bold", size: 14))
                         .foregroundColor(selected == period ? .white : Color.white.opacity(0.4))
                         .frame(maxWidth: .infinity)
@@ -179,7 +187,7 @@ struct SkinScoreRingCard: View {
     var score: Int { latest.skin_health_score ?? 0 }
 
     private var lastScanLabel: String {
-        "آخر فحص: " + GlowFitAPI.humanRelativeDate(latest.created_at)
+        L("report_last_scan_prefix") + GlowFitAPI.humanRelativeDate(latest.created_at)
     }
 
     var body: some View {
@@ -231,10 +239,10 @@ struct SkinScoreRingCard: View {
 
     private func scoreLabel(for score: Int) -> String {
         switch score {
-        case 85...100: return "بشرة صحية ومشرقة ✨"
-        case 65..<85:  return "بشرة بحالة جيدة 🙂"
-        case 40..<65:  return "بشرتك محتاجة اهتمام أكتر 💧"
-        default:       return "خلينا نشتغل سوا على بشرتك 🌱"
+        case 85...100: return L("score_label_excellent")
+        case 65..<85:  return L("score_label_good")
+        case 40..<65:  return L("score_label_fair")
+        default:       return L("score_label_low")
         }
     }
 }
@@ -323,7 +331,7 @@ struct WeeklyProgressChart: View {
         return ordered.enumerated().map { index, scan in
             let isLast = index == ordered.count - 1
             return ChartData(
-                label: isLast ? "الآن" : "فحص \(index + 1)",
+                label: isLast ? L("chart_now") : String(format: L("chart_scan_n"), index + 1),
                 value: scan.skin_health_score ?? 0,
                 isActive: isLast
             )
@@ -606,17 +614,17 @@ struct ReportDetailSheet: View {
     var changeColor: Color { report.change >= 0 ? Color(red:0.29,green:0.77,blue:0.50) : Color(red:0.97,green:0.44,blue:0.44) }
 
     private let concernLabels: [String: String] = [
-        "acne": "حب الشباب", "dryness": "جفاف", "oiliness": "زيوت زائدة",
-        "pores": "مسام واسعة", "pigmentation": "تصبغات", "dark_circles": "هالات سوداء",
-        "fine_lines": "خطوط دقيقة", "sensitivity": "حساسية"
+        "acne": L("concern_label_acne"), "dryness": L("concern_dryness"), "oiliness": L("concern_label_oiliness"),
+        "pores": L("concern_label_pores"), "pigmentation": L("concern_pigmentation"), "dark_circles": L("concern_dark_circles"),
+        "fine_lines": L("concern_wrinkles"), "sensitivity": L("concern_label_sensitivity")
     ]
 
     var snap: [(String, Int, Color)] {
         var list: [(String, Int, Color)] = []
-        if let v = report.moisture    { list.append(("💧 الترطيب", v, Color(red:0.29,green:0.77,blue:0.50))) }
-        if let v = report.acne        { list.append(("🔴 حب الشباب", v, Color(red:0.97,green:0.44,blue:0.44))) }
-        if let v = report.darkCircles { list.append(("👁 الهالات", v, Color(red:0.98,green:0.75,blue:0.14))) }
-        if let v = report.fineLines   { list.append(("〰️ الخطوط", v, Color(red:0.38,green:0.65,blue:0.98))) }
+        if let v = report.moisture    { list.append(("💧 \(L("metric_key_moisture"))", v, Color(red:0.29,green:0.77,blue:0.50))) }
+        if let v = report.acne        { list.append(("🔴 \(L("metric_acne"))", v, Color(red:0.97,green:0.44,blue:0.44))) }
+        if let v = report.darkCircles { list.append(("👁 \(L("metric_dark_circles"))", v, Color(red:0.98,green:0.75,blue:0.14))) }
+        if let v = report.fineLines   { list.append(("〰️ \(L("metric_fine_lines"))", v, Color(red:0.38,green:0.65,blue:0.98))) }
         return list
     }
 
@@ -653,10 +661,10 @@ struct ReportDetailSheet: View {
 
             // مؤشرات وصفية (مش نسب) — العمر، المسام، التصبغات، الحساسية
             let descriptiveRows: [(String, String)] = [
-                report.age.map { ("🎂 العمر التقريبي", "\($0) سنة") },
-                report.poresCondition.map { ("🕳 حالة المسام", $0) },
-                report.pigmentation.map { ("🟤 التصبغات", $0) },
-                report.sensitivity.map { ("✨ حساسية البشرة", $0) }
+                report.age.map { ("🎂 \(L("metric_approx_age"))", String(format: L("age_years_format"), $0)) },
+                report.poresCondition.map { ("🕳 \(L("metric_pores"))", $0) },
+                report.pigmentation.map { ("🟤 \(L("metric_pigmentation"))", $0) },
+                report.sensitivity.map { ("✨ \(L("metric_sensitivity"))", $0) }
             ].compactMap { $0 }
 
             if !descriptiveRows.isEmpty {

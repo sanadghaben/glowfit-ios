@@ -17,10 +17,10 @@ enum OrderStatus: String {
 
     var label: String {
         switch self {
-        case .pending:   return "قيد المعالجة ⏳"
-        case .shipped:   return "تم الشحن 📦"
-        case .delivered: return "تم التوصيل ✅"
-        case .cancelled: return "ملغي ❌"
+        case .pending:   return L("order_status_pending")
+        case .shipped:   return L("order_label_shipped")
+        case .delivered: return L("order_label_delivered")
+        case .cancelled: return L("order_label_cancelled")
         }
     }
     var color: Color {
@@ -185,7 +185,7 @@ struct CartItemRow: View {
 
     var priceText: String {
         guard let price = item.product.price else { return "—" }
-        return "\(Int(price)) ر.س"
+        return String(format: L("cart_price_format"), Int(price))
     }
 
     var body: some View {
@@ -286,7 +286,7 @@ struct CheckoutSuccessView: View {
                     Text(L("cart_order_success"))
                         .font(.custom("Tajawal-Bold", size: 24)).foregroundColor(.white)
                     Text(orderId != nil
-                         ? "شكراً لتسوقك معنا. رقم طلبك #\(orderId!.prefix(8)). سنقوم بتجهيزه وشحنه في أقرب وقت ممكن."
+                         ? String(format: L("cart_thank_you_with_order"), String(orderId!.prefix(8)))
                          : L("cart_thank_you"))
                         .font(.custom("Tajawal-Regular", size: 15))
                         .foregroundColor(Color.white.opacity(0.6))

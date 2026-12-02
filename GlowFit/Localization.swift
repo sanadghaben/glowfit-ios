@@ -45,3 +45,27 @@ extension View {
         self.environment(\.layoutDirection, AppLanguage.layoutDirection)
     }
 }
+
+/// قيم جاية من قاعدة البيانات بالعربي (فئة المنتج، نوع البشرة). ما منغيّر القيمة نفسها، بس منترجمها للعرض.
+enum DataLabels {
+    static func category(_ raw: String) -> String {
+        switch raw {
+        case "غسول": return L("category_cleanser")
+        case "سيروم": return L("category_serum")
+        case "مرطب": return L("category_moisturizer")
+        case "واقي شمس": return L("category_sunscreen")
+        case "قناع": return L("category_mask")
+        default: return raw
+        }
+    }
+
+    static func skinType(_ raw: String) -> String {
+        let v = raw.trimmingCharacters(in: .whitespaces).lowercased()
+        if v.contains("دهن") || v.contains("oily") { return L("skin_type_oily") }
+        if v.contains("جاف") || v.contains("dry") { return L("skin_type_dry") }
+        if v.contains("مختلط") || v.contains("combination") { return L("skin_type_combination") }
+        if v.contains("عادي") || v.contains("normal") { return L("skin_type_normal") }
+        if v.contains("حساس") || v.contains("sensitive") { return L("skin_type_sensitive") }
+        return raw
+    }
+}

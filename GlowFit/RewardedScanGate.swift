@@ -119,12 +119,57 @@ enum ScanQuota {
     private static func value(_ name: String) -> Int { UserDefaults.standard.integer(forKey: key(name)) }
     private static func add(_ name: String, _ delta: Int) { UserDefaults.standard.set(value(name) + delta, forKey: key(name)) }
 
+    /// عدد فحوصاتها اليوم حسب السيرفر (أدق من الجهاز: ما بيضيع لو انمسح التطبيق أو انعمل Build جديد)
+    static var serverScansToday: Int = 0
+
     /// باقيلها الفحص المجاني لليوم؟
-    static var hasFreeScan: Bool { value("free_used") < freeScansPerDay }
+    static var hasFreeScan: Bool { value("free_used") < freeScansPerDay && serverScansToday < freeScansPerDay }
+
+    /// بداية اليوم بتوقيت عمّان (بصيغة ISO) — عشان نعدّ فحوصات اليوم من السيرفر
+    static var startOfTodayISO: String {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "Asia/Amman") ?? .current
+        let start = cal.startOfDay(for: Date())
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime]
+        return f.string(from: start)
+    }
+
+    /// بنجيب عدد فحوصات اليوم من السيرفر، وبعدين بننادي completion
+    static func refreshFromServer(completion: @escaping () -> Void) {
+        GlowFitAPI.countMyScans(since: startOfTodayISO) { count in
+            if let count { serverScansToday = count }
+            completion()
+        }
+    }
     /// عندها فحص مفتوح بإعلان وما استخدمته لسا؟ (مثلاً الفحص فشل بعد الإعلان)
     static var hasAdCredit: Bool { value("ad_credits") > 0 }
 
     static func recordFreeScan() { add("free_used", 1) }
     static func grantAdCredit() { add("ad_credits", 1) }
     static func consumeAdCredit() { if hasAdCredit { add("ad_credits", -1) } }
+}
+
+extension GlowFitAPI {
+    /// عدد فحوصات البشرة للمستخدمة من وقت معيّن (لعدّاد الفحص المجاني). بيرجّع nil إذا فشل الطلب.
+    static func countMyScans(since iso: String, completion: @escaping (Int?) -> Void) {
+        ensureFreshToken {
+            func done(_ v: Int?) { DispatchQueue.main.async { completion(v) } }
+            guard let token = currentAccessToken, let userId = currentUserId,
+                  let since = iso.addingPercentEncoding(withAllowedCharacters: .alphanumerics),
+                  let url = URL(string: "\(supabaseURL)/rest/v1/skin_scans?select=id&user_id=eq.\(userId)&created_at=gte.\(since)&limit=50") else {
+                done(nil); return
+            }
+            var request = URLRequest(url: url)
+            request.setValue(anonKey, forHTTPHeaderField: "apikey")
+            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+            URLSession.shared.dataTask(with: request) { data, response, _ in
+                guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode),
+                      let data, let rows = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else {
+                    done(nil); return
+                }
+                done(rows.count)
+            }.resume()
+        }
+    }
 }

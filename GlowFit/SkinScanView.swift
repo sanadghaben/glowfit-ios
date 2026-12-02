@@ -17,22 +17,17 @@ struct SkinScanView: View {
     @State private var isPremium: Bool? = nil
     @State private var showGalleryPicker = false
     @State private var adBypassOnce = false   // الإعلان ما اشتغل لسبب تقني: ما منعاقبها
+    @State private var adUnlocked = false     // شافت الإعلان: فحص واحد، بس لهاي الفتحة من الكاميرا/المعرض
+    @State private var didCapture = false     // صوّرت فعلاً ولا سكّرت الكاميرا؟
     @State private var quotaTick = 0          // بنغيّره عشان الشاشة تعيد حساب الملاحظة
     @State private var showAdPrompt = false   // رسالة "للحصول على فحص آخر شوفي إعلان مجاني"
     @State private var pendingOpen: (() -> Void)? = nil
-
-    /// شافت إعلان والفحص المفتوح لسا ما انستخدم؟
-    private var hasPendingAdCredit: Bool {
-        _ = quotaTick
-        if isPremium == true { return false }
-        return !ScanQuota.hasFreeScan && ScanQuota.hasAdCredit
-    }
 
     /// لازم تشوف إعلان قبل الفحص الجاي؟
     private var needsAd: Bool {
         _ = quotaTick
         if isPremium == true || !RewardedAdManager.shared.isConfigured { return false }
-        return !ScanQuota.hasFreeScan && !ScanQuota.hasAdCredit && !adBypassOnce
+        return !ScanQuota.hasFreeScan && !adUnlocked && !adBypassOnce
     }
     
     var body: some View {
@@ -149,22 +144,6 @@ struct SkinScanView: View {
                             .padding(.horizontal, 40)
                     }
 
-                    // ملاحظة خضرا: شافت إعلان قبل وما استخدمت الفحص لسا (مثلاً سكّرت الكاميرا)
-                    if hasPendingAdCredit {
-                        HStack(alignment: .top, spacing: 6) {
-                            Image(systemName: "checkmark.seal.fill")
-                            Text(L("scanad_note_credit_ready"))
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        .font(.custom("Tajawal-Medium", size: 13))
-                        .foregroundColor(Color(red: 74/255, green: 222/255, blue: 128/255))
-                        .multilineTextAlignment(.center)
-                        .padding(.vertical, 8).padding(.horizontal, 14)
-                        .background(Color(red: 74/255, green: 222/255, blue: 128/255).opacity(0.12))
-                        .cornerRadius(10)
-                        .padding(.horizontal, 30)
-                    }
-
                     // ملاحظة: الفحص المجاني لليوم خلص، والفحص الجاي بعد إعلان قصير
                     if needsAd {
                         HStack(alignment: .top, spacing: 6) {
@@ -191,6 +170,13 @@ struct SkinScanView: View {
                                 .clipShape(Circle())
                         }
                         .photosPicker(isPresented: $showGalleryPicker, selection: $selectedPhotoItem, matching: .images)
+                        .onChange(of: showGalleryPicker) { isOpen in
+                            // سكّرت المعرض بدون ما تختار صورة: الإعلان راح، والمرة الجاي إعلان جديد
+                            guard !isOpen else { return }
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                                if selectedPhotoItem == nil && !showAnalyzing { resetAdUnlock() }
+                            }
+                        }
                         
                         // Capture Button
                         Button(action: {
@@ -289,8 +275,13 @@ struct SkinScanView: View {
         .sheet(item: $scanResult) { result in
             SkinScanResultView(result: result, onDismiss: { scanResult = nil })
         }
-        .fullScreenCover(isPresented: $showCamera) {
+        .fullScreenCover(isPresented: $showCamera, onDismiss: {
+            // سكّرت الكاميرا بدون ما تصوّر: الإعلان راح، والمرة الجاي إعلان جديد
+            if !didCapture { resetAdUnlock() }
+            didCapture = false
+        }) {
             CameraCapture(onImageCaptured: { image in
+                didCapture = true
                 Task { await handleCapturedImage(image) }
             })
             .ignoresSafeArea()
@@ -334,18 +325,23 @@ struct SkinScanView: View {
 
     // MARK: - قرار: فحص مجاني، فحص مفتوح بإعلان، ولا بوابة الإعلان
 
-    private enum ScanKind { case unlimited, free, adCredit }
+    private enum ScanKind { case unlimited, free }
+
+    private func resetAdUnlock() {
+        adUnlocked = false
+        adBypassOnce = false
+        quotaTick += 1
+    }
 
     private func startScan(_ base64: String) {
         if isPremium == true || !RewardedAdManager.shared.isConfigured {
             runScan(base64, kind: .unlimited)
         } else if ScanQuota.hasFreeScan {
             runScan(base64, kind: .free)
-        } else if ScanQuota.hasAdCredit {
-            runScan(base64, kind: .adCredit) // شافت الإعلان قبل ما تفتح الكاميرا
         } else {
-            adBypassOnce = false
-            runScan(base64, kind: .unlimited) // الإعلان ما اشتغل، فما منوقفها
+            // شافت الإعلان (أو الإعلان ما اشتغل): الفحص بيمشي، والفحص الجاي بدّه إعلان جديد
+            resetAdUnlock()
+            runScan(base64, kind: .unlimited)
         }
     }
 
@@ -361,7 +357,7 @@ struct SkinScanView: View {
     private func showRewardedAdThen(_ open: @escaping () -> Void) {
         let shown = RewardedAdManager.shared.present(
             onReward: {
-                ScanQuota.grantAdCredit()
+                adUnlocked = true
                 quotaTick += 1
             },
             onFinish: { outcome in
@@ -402,7 +398,6 @@ struct SkinScanView: View {
                 // منحسب الفحص بس إذا نجح، عشان الفشل ما ياكل من رصيدها
                 switch kind {
                 case .free: ScanQuota.recordFreeScan()
-                case .adCredit: ScanQuota.consumeAdCredit()
                 case .unlimited: break
                 }
                 ScanQuota.serverScansToday += 1

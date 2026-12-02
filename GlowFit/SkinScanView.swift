@@ -18,6 +18,8 @@ struct SkinScanView: View {
     @State private var showGalleryPicker = false
     @State private var adBypassOnce = false   // الإعلان ما اشتغل لسبب تقني: ما منعاقبها
     @State private var quotaTick = 0          // بنغيّره عشان الشاشة تعيد حساب الملاحظة
+    @State private var showAdPrompt = false   // رسالة "للحصول على فحص آخر شوفي إعلان مجاني"
+    @State private var pendingOpen: (() -> Void)? = nil
 
     /// لازم تشوف إعلان قبل الفحص الجاي؟
     private var needsAd: Bool {
@@ -142,9 +144,10 @@ struct SkinScanView: View {
 
                     // ملاحظة: الفحص المجاني لليوم خلص، والفحص الجاي بعد إعلان قصير
                     if needsAd {
-                        HStack(spacing: 6) {
+                        HStack(alignment: .top, spacing: 6) {
                             Image(systemName: "play.rectangle.fill")
                             Text(L("scanad_note_free_used"))
+                                .fixedSize(horizontal: false, vertical: true) // النص كامل بدون قص
                         }
                         .font(.custom("Tajawal-Medium", size: 13))
                         .foregroundColor(Color(red: 251/255, green: 191/255, blue: 36/255))
@@ -241,6 +244,20 @@ struct SkinScanView: View {
                 }
             }
         }
+        // رسالة قبل الإعلان: للحصول على فحص آخر شوفي إعلان قصير مجاناً
+        .alert(L("scanad_alert_title"), isPresented: $showAdPrompt) {
+            Button(L("scanad_alert_watch")) {
+                let open = pendingOpen
+                pendingOpen = nil
+                // نستنى الرسالة تختفي قبل ما نعرض الإعلان، وإلا iOS ما بيقبل يعرضه
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                    if let open { showRewardedAdThen(open) }
+                }
+            }
+            Button(L("scanad_alert_cancel"), role: .cancel) { pendingOpen = nil }
+        } message: {
+            Text(L("scanad_alert_body"))
+        }
         .onChange(of: selectedPhotoItem) { newItem in
             guard let newItem = newItem else { return }
             Task { await handleSelectedPhoto(newItem) }
@@ -312,7 +329,12 @@ struct SkinScanView: View {
     private func openAfterAdIfNeeded(_ open: @escaping () -> Void) {
         errorMessage = nil
         guard needsAd else { open(); return }
+        RewardedAdManager.shared.preload()
+        pendingOpen = open
+        showAdPrompt = true
+    }
 
+    private func showRewardedAdThen(_ open: @escaping () -> Void) {
         let shown = RewardedAdManager.shared.present(
             onReward: {
                 ScanQuota.grantAdCredit()

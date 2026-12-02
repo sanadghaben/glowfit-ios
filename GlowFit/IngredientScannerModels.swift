@@ -2,13 +2,23 @@
 //  IngredientScannerModels.swift
 //  GlowFit
 //
-//  ماسح المكونات — النماذج وبيانات تجريبية ثابتة (المرحلة الأولى: واجهة فقط، بدون ربط بالخادم).
+//  ماسح المكونات — النماذج (النتيجة بتيجي من دالة ingredient-scan).
 //
 
 import SwiftUI
 
 enum IngredientLevel {
     case good, neutral, caution, bad
+
+    /// القيمة اللي بيرجعها الخادم: good / neutral / caution / bad
+    init(server: String?) {
+        switch server {
+        case "good": self = .good
+        case "caution": self = .caution
+        case "bad": self = .bad
+        default: self = .neutral
+        }
+    }
 
     var color: Color {
         switch self {
@@ -23,7 +33,7 @@ enum IngredientLevel {
 struct ScannedIngredient: Identifiable {
     let id = UUID()
     let name: String
-    let explanationKey: String   // مفتاح شرح بسيط للمكوّن
+    let explanation: String   // شرح بسيط للمكوّن (من الخادم، بلغة التطبيق)
     let level: IngredientLevel
 }
 
@@ -31,7 +41,7 @@ struct IngredientConflict: Identifiable {
     let id = UUID()
     let first: String
     let second: String
-    let noteKey: String
+    let note: String
 }
 
 enum ScanVerdict {
@@ -60,24 +70,8 @@ struct IngredientScanResult {
     let percent: Int
     let ingredients: [ScannedIngredient]
     let conflicts: [IngredientConflict]
+    let unclassified: [String]   // مكونات مش موجودة بجدولنا (ما دخلت بالنسبة)
+    let skinTypeKnown: Bool      // إذا لا، النتيجة محسوبة على بشرة عادية
+    let freeScanUsed: Bool       // هاي المسحة كانت المجانية لليوم
     var verdict: ScanVerdict { .from(percent: percent) }
-
-    /// بيانات تجريبية للعرض فقط — ستُستبدل بنتيجة الخادم لاحقاً
-    static let mock = IngredientScanResult(
-        percent: 72,
-        ingredients: [
-            ScannedIngredient(name: "Aqua", explanationKey: "ingscan_mock_aqua", level: .neutral),
-            ScannedIngredient(name: "Glycerin", explanationKey: "ingscan_mock_glycerin", level: .good),
-            ScannedIngredient(name: "Niacinamide", explanationKey: "ingscan_mock_niacinamide", level: .good),
-            ScannedIngredient(name: "Retinol", explanationKey: "ingscan_mock_retinol", level: .caution),
-            ScannedIngredient(name: "Glycolic Acid", explanationKey: "ingscan_mock_glycolic", level: .caution),
-            ScannedIngredient(name: "Alcohol Denat.", explanationKey: "ingscan_mock_alcohol", level: .bad),
-            ScannedIngredient(name: "Parfum", explanationKey: "ingscan_mock_parfum", level: .caution)
-        ],
-        conflicts: [
-            IngredientConflict(first: "Retinol", second: "Glycolic Acid", noteKey: "ingscan_mock_conflict")
-        ]
-    )
-
-    static let mockRawList: [String] = mock.ingredients.map { $0.name }
 }

@@ -2,29 +2,35 @@
 //  IngredientScannerView.swift
 //  GlowFit
 //
-//  ماسح المكونات — شاشات الرحلة كاملة (كاميرا ← مراجعة ← نتيجة) + بوابة الإعلان + الخطأ.
-//  المرحلة الأولى: واجهة ببيانات تجريبية. الربط بالخادم والإعلان المكافئ الحقيقي لاحقاً.
+//  ماسح المكونات — الرحلة كاملة: كاميرا ← قراءة ← مراجعة ← (إعلان إذا لزم) ← تحليل ← نتيجة.
+//  القراءة والتحليل من دالة ingredient-scan. أول مسحة باليوم مجانية (الخادم هو اللي بيقرر).
 //
 
 import SwiftUI
 import PhotosUI
 
-private enum ScannerStep { case camera, review, gate, analyzing, result, error }
+private enum ScannerStep { case camera, reading, review, gate, analyzing, result, error }
 
 struct IngredientScannerView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var step: ScannerStep = .camera
     @State private var showCameraPicker = false
     @State private var galleryItem: PhotosPickerItem?
-    @State private var ingredients: [String] = IngredientScanResult.mockRawList
-    // تجريبي: المسحة المجانية مرة باليوم — يُنقل للخادم لاحقاً
-    @AppStorage("scanner_mock_last_free_day") private var lastFreeDay: String = ""
-    @State private var showMockInterstitial = false
+    @State private var ingredients: [String] = []
+    @State private var result: IngredientScanResult?
+    @State private var alertText: String?
+    // نسخة محلية لعرض "مسحتك المجانية جاهزة" بس — القرار الحقيقي عند الخادم
+    @AppStorage("ingscan_free_used_day") private var freeUsedDay: String = ""
 
     private var todayKey: String {
-        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; return f.string(from: Date())
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian)
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = TimeZone(identifier: "Asia/Amman")
+        f.dateFormat = "yyyy-MM-dd"
+        return f.string(from: Date())
     }
-    private var freeScanAvailable: Bool { lastFreeDay != todayKey }
+    private var freeScanAvailable: Bool { freeUsedDay != todayKey }
 
     var body: some View {
         ZStack {
@@ -35,53 +41,112 @@ struct IngredientScannerView: View {
                                   onClose: { dismiss() },
                                   onShutter: capture,
                                   galleryItem: $galleryItem)
+            case .reading:
+                ScannerAnalyzingStep(textKey: "ingscan_reading")
             case .review:
                 ScannerReviewStep(ingredients: $ingredients,
                                   onBack: { step = .camera },
-                                  onAnalyze: startAnalysis)
+                                  onAnalyze: { analyze(rewarded: false) })
             case .gate:
                 ScannerGateStep(onWatch: watchAd,
                                 onLater: { step = .review },
                                 onClose: { step = .review })
             case .analyzing:
-                ScannerAnalyzingStep()
+                ScannerAnalyzingStep(textKey: "ingscan_analyzing")
             case .result:
-                ScannerResultStep(result: .mock, onNew: { step = .camera }, onClose: { dismiss() })
+                if let result {
+                    ScannerResultStep(result: result, onNew: { step = .camera }, onClose: { dismiss() })
+                }
             case .error:
                 ScannerErrorStep(onRetry: { step = .camera }, onClose: { dismiss() })
             }
         }
         .autoLayoutDirection()
         .fullScreenCover(isPresented: $showCameraPicker) {
-            CameraCapture(useFrontCamera: false) { _ in step = .review }.ignoresSafeArea()
-        }
-        .fullScreenCover(isPresented: $showMockInterstitial) {
-            ScannerInterstitialMock { showMockInterstitial = false; runAnalysis() }
+            CameraCapture(useFrontCamera: false) { image in read(image) }.ignoresSafeArea()
         }
         .onChange(of: galleryItem) { item in
-            if item != nil { galleryItem = nil; step = .review }
+            guard let item else { return }
+            galleryItem = nil
+            Task {
+                let data = try? await item.loadTransferable(type: Data.self)
+                await MainActor.run {
+                    if let data, let image = UIImage(data: data) { read(image) }
+                    else { alertText = L("scan_image_read_failed") }
+                }
+            }
         }
+        .alert(alertText ?? "", isPresented: Binding(get: { alertText != nil }, set: { if !$0 { alertText = nil } })) {
+            Button(L("ok_button"), role: .cancel) {}
+        }
+        .onAppear { RewardedAdManager.shared.preload() }
     }
 
     private func capture() {
-        if CameraAvailability.isAvailable { showCameraPicker = true } else { step = .review } // المحاكي
+        if CameraAvailability.isAvailable { showCameraPicker = true }
+        else { alertText = L("scan_camera_unavailable") }
     }
 
-    private func startAnalysis() {
-        if freeScanAvailable { runAnalysis() } else { step = .gate }
+    /// الخطوة 1: الصورة ← أسماء المكونات
+    private func read(_ image: UIImage) {
+        step = .reading
+        // الكتابة صغيرة، فمنخلّي الصورة أوضح من صورة الوجه
+        let base64 = Self.encode(image, maxDimension: 1600, quality: 0.8)
+        GlowFitAPI.ingredientExtract(imageBase64: base64) { res in
+            switch res {
+            case .success(let list):
+                ingredients = list
+                step = .review
+            case .failure(.unreadable):
+                step = .error
+            case .failure(let f):
+                step = .camera
+                alertText = f.text
+            }
+        }
+    }
+
+    /// الخطوة 2: الأسماء ← النتيجة. إذا الخادم قال لازم إعلان، منطلّع بوابة الإعلان
+    private func analyze(rewarded: Bool) {
+        step = .analyzing
+        GlowFitAPI.ingredientAnalyze(names: ingredients, rewarded: rewarded) { res in
+            switch res {
+            case .success(let r):
+                if r.freeScanUsed { freeUsedDay = todayKey }
+                result = r
+                step = .result
+            case .failure(.adRequired):
+                freeUsedDay = todayKey
+                step = .gate
+            case .failure(let f):
+                step = .review
+                alertText = f.text
+            }
+        }
     }
 
     private func watchAd() {
-        // TODO(API/AdMob): إعلان مكافأة حقيقي. لو غير متوفر → إعلان بيني. هنا عرض تجريبي للبديل.
-        showMockInterstitial = true
+        // نفس فكرة فحص البشرة: إذا الإعلان مش جاهز أو فشل، ما منوقفها
+        let shown = RewardedAdManager.shared.present(
+            onReward: { analyze(rewarded: true) },
+            onFinish: { outcome in
+                switch outcome {
+                case .earned: break // التحليل بلّش من onReward
+                case .closedEarly: alertText = L("scanad_not_finished")
+                case .failedToShow: analyze(rewarded: true)
+                }
+            })
+        if !shown { analyze(rewarded: true) }
     }
 
-    private func runAnalysis() {
-        step = .analyzing
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) {
-            if freeScanAvailable { lastFreeDay = todayKey }
-            step = .result
+    private static func encode(_ image: UIImage, maxDimension: CGFloat, quality: CGFloat) -> String {
+        let size = image.size
+        let scale = min(1, maxDimension / max(size.width, size.height))
+        let newSize = CGSize(width: size.width * scale, height: size.height * scale)
+        let resized = UIGraphicsImageRenderer(size: newSize).image { _ in
+            image.draw(in: CGRect(origin: .zero, size: newSize))
         }
+        return (resized.jpegData(compressionQuality: quality) ?? Data()).base64EncodedString()
     }
 }
 
@@ -346,13 +411,6 @@ private struct ScannerGateStep: View {
 
             VStack(spacing: 10) {
                 GradientButton(title: L("ingscan_gate_watch"), icon: "play.fill", action: onWatch)
-                Button(action: {}) {
-                    Text(L("ingscan_gate_premium")).font(.custom("Tajawal-Bold", size: 16))
-                        .foregroundColor(Color(red: 191/255, green: 133/255, blue: 252/255))
-                        .frame(maxWidth: .infinity).padding(.vertical, 13)
-                        .background(AuthColors.primaryPurple.opacity(0.12)).cornerRadius(14)
-                        .overlay(RoundedRectangle(cornerRadius: 14).stroke(AuthColors.primaryPurple.opacity(0.3), lineWidth: 1))
-                }
                 Button(action: onLater) {
                     Text(L("ingscan_later")).font(.custom("Tajawal-Medium", size: 15))
                         .foregroundColor(Color.white.opacity(0.65)).padding(.vertical, 10)
@@ -374,10 +432,11 @@ private struct ScannerGateStep: View {
 // MARK: - Analyzing
 
 private struct ScannerAnalyzingStep: View {
+    let textKey: String
     var body: some View {
         VStack(spacing: 18) {
             ProgressView().progressViewStyle(.circular).tint(AuthColors.primaryPink).scaleEffect(1.6)
-            Text(L("ingscan_analyzing")).font(.custom("Tajawal-Medium", size: 16)).foregroundColor(.white)
+            Text(L(textKey)).font(.custom("Tajawal-Medium", size: 16)).foregroundColor(.white)
         }
     }
 }
@@ -405,7 +464,9 @@ private struct ScannerResultStep: View {
                 VStack(spacing: 14) {
                     ring.padding(.top, 14)
                     Text(L(result.verdict.titleKey)).font(.custom("Tajawal-Bold", size: 22)).foregroundColor(result.verdict.color)
-                    Text(L("ingscan_result_sub")).font(.custom("Tajawal-Regular", size: 13)).foregroundColor(AuthColors.textSecondary)
+                    Text(L(result.skinTypeKnown ? "ingscan_result_sub" : "ingscan_result_no_skin_type"))
+                        .font(.custom("Tajawal-Regular", size: 13)).foregroundColor(AuthColors.textSecondary)
+                        .multilineTextAlignment(.center)
 
                     section("bad", "ingscan_sec_bad", count: result.ingredients.filter { $0.level == .bad || $0.level == .caution }.count) {
                         ForEach(result.ingredients.filter { $0.level == .bad || $0.level == .caution }) { row($0) }
@@ -415,7 +476,7 @@ private struct ScannerResultStep: View {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text("\(c.first) + \(c.second)").font(.custom("Tajawal-Bold", size: 14)).foregroundColor(.white)
                                     .environment(\.layoutDirection, .leftToRight)
-                                Text(L(c.noteKey)).font(.custom("Tajawal-Regular", size: 13)).foregroundColor(Color.white.opacity(0.7))
+                                Text(c.note).font(.custom("Tajawal-Regular", size: 13)).foregroundColor(Color.white.opacity(0.7))
                             }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 10)
                         }
                     }
@@ -425,6 +486,19 @@ private struct ScannerResultStep: View {
                     section("all", "ingscan_sec_all", count: result.ingredients.count) {
                         ForEach(result.ingredients) { row($0) }
                     }
+
+                    section("unk", "ingscan_sec_unclassified", count: result.unclassified.count) {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(L("ingscan_unclassified_note")).font(.custom("Tajawal-Regular", size: 13))
+                                .foregroundColor(Color.white.opacity(0.7))
+                            Text(result.unclassified.joined(separator: ", ")).font(.custom("Tajawal-Medium", size: 13))
+                                .foregroundColor(.white).environment(\.layoutDirection, .leftToRight)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }.padding(.vertical, 10)
+                    }
+
+                    Text(L("ingscan_disclaimer")).font(.custom("Tajawal-Regular", size: 12))
+                        .foregroundColor(AuthColors.textSecondary).multilineTextAlignment(.center).padding(.top, 4)
 
                     GradientButton(title: L("ingscan_new"), icon: "camera.viewfinder", action: onNew).padding(.top, 6)
                 }
@@ -453,7 +527,7 @@ private struct ScannerResultStep: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(i.name).font(.custom("Tajawal-Bold", size: 14)).foregroundColor(.white)
                     .environment(\.layoutDirection, .leftToRight)
-                Text(L(i.explanationKey)).font(.custom("Tajawal-Regular", size: 13)).foregroundColor(Color.white.opacity(0.7))
+                Text(i.explanation).font(.custom("Tajawal-Regular", size: 13)).foregroundColor(Color.white.opacity(0.7))
             }
             Spacer(minLength: 0)
         }.padding(.vertical, 10)
@@ -505,33 +579,6 @@ private struct ScannerErrorStep: View {
             Spacer()
             GradientButton(title: L("ingscan_retry"), icon: "camera", action: onRetry)
                 .padding(.horizontal, 20).padding(.bottom, 24)
-        }
-    }
-}
-
-// MARK: - 7 · Interstitial fallback (mock)
-
-private struct ScannerInterstitialMock: View {
-    let onClose: () -> Void
-    var body: some View {
-        ZStack {
-            Color.black.ignoresSafeArea()
-            VStack {
-                HStack {
-                    Text(L("ingscan_ad_badge")).font(.custom("Tajawal-Medium", size: 12)).foregroundColor(.white)
-                        .padding(.vertical, 3).padding(.horizontal, 10).background(Color.white.opacity(0.2)).cornerRadius(6)
-                    Spacer()
-                    Button(action: onClose) {
-                        Image(systemName: "xmark").foregroundColor(.white).frame(width: 40, height: 40)
-                            .background(Color.white.opacity(0.18)).clipShape(Circle())
-                    }.accessibilityLabel(L("ingscan_close"))
-                }.padding(.horizontal, 16).padding(.top, 8)
-                Spacer()
-                Text(L("ingscan_ad_placeholder")).font(.custom("Tajawal-Bold", size: 16)).foregroundColor(Color.white.opacity(0.7))
-                Spacer()
-                Text(L("ingscan_ad_after")).font(.custom("Tajawal-Regular", size: 13)).foregroundColor(Color.white.opacity(0.7))
-                    .padding(.bottom, 30)
-            }
         }
     }
 }

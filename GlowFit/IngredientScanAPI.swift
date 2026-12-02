@@ -1,0 +1,119 @@
+//
+//  IngredientScanAPI.swift
+//  GlowFit
+//
+//  ماسح المكونات — الاتصال بدالة ingredient-scan على الخادم.
+//  خطوتين: extract (الصورة ← أسماء المكونات) و analyze (الأسماء ← نسبة وشرح وتعارضات).
+//
+
+import Foundation
+
+/// شو ممكن يصير غلط بالماسح (عشان كل حالة تطلع بشاشة مناسبة)
+enum IngredientScanFailure: Error {
+    case unreadable          // الصورة مش قائمة مكونات أو مش واضحة
+    case adRequired          // المسحة المجانية خلصت، لازم إعلان
+    case dailyCap            // وصلت الحد اليومي
+    case message(String)     // أي خطأ تاني، مع رسالة جاهزة للعرض
+
+    var text: String {
+        switch self {
+        case .unreadable: return L("ingscan_error_title")
+        case .adRequired: return L("ingscan_free_used")
+        case .dailyCap:   return L("ingscan_daily_cap")
+        case .message(let m): return m
+        }
+    }
+}
+
+extension GlowFitAPI {
+
+    private static var scanLang: String { AppLanguage.isArabic ? "ar" : "en" }
+
+    /// الصورة (base64) ← قائمة أسماء المكونات
+    static func ingredientExtract(imageBase64: String,
+                                  completion: @escaping (Result<[String], IngredientScanFailure>) -> Void) {
+        callIngredientScan(["action": "extract", "image_base64": imageBase64, "lang": scanLang],
+                           timeout: 45) { result in
+            switch result {
+            case .failure(let f): completion(.failure(f))
+            case .success(let json):
+                let list = (json["ingredients"] as? [String]) ?? []
+                completion(list.isEmpty ? .failure(.unreadable) : .success(list))
+            }
+        }
+    }
+
+    /// أسماء المكونات ← النتيجة. rewarded = true لما تكون شافت إعلان المكافأة
+    static func ingredientAnalyze(names: [String], rewarded: Bool,
+                                  completion: @escaping (Result<IngredientScanResult, IngredientScanFailure>) -> Void) {
+        callIngredientScan(["action": "analyze", "ingredients": names, "rewarded": rewarded, "lang": scanLang],
+                           timeout: 30) { result in
+            switch result {
+            case .failure(let f): completion(.failure(f))
+            case .success(let json):
+                guard let percent = json["percent"] as? Int else {
+                    completion(.failure(.message(L("api_read_result_failed")))); return
+                }
+                let items = (json["ingredients"] as? [[String: Any]] ?? []).map { d in
+                    ScannedIngredient(name: d["name"] as? String ?? "",
+                                      explanation: d["explanation"] as? String ?? "",
+                                      level: IngredientLevel(server: d["level"] as? String))
+                }
+                let conflicts = (json["conflicts"] as? [[String: Any]] ?? []).map { d in
+                    IngredientConflict(first: d["first"] as? String ?? "",
+                                       second: d["second"] as? String ?? "",
+                                       note: d["note"] as? String ?? "")
+                }
+                completion(.success(IngredientScanResult(
+                    percent: percent,
+                    ingredients: items,
+                    conflicts: conflicts,
+                    unclassified: json["unclassified"] as? [String] ?? [],
+                    skinTypeKnown: json["skin_type_known"] as? Bool ?? false,
+                    freeScanUsed: json["free_scan_used"] as? Bool ?? false
+                )))
+            }
+        }
+    }
+
+    /// طلب واحد للدالة، وبيرجّع الـ JSON أو خطأ مفهوم
+    private static func callIngredientScan(_ body: [String: Any], timeout: TimeInterval,
+                                           completion: @escaping (Result<[String: Any], IngredientScanFailure>) -> Void) {
+        ensureFreshToken {
+            func done(_ r: Result<[String: Any], IngredientScanFailure>) {
+                DispatchQueue.main.async { completion(r) }
+            }
+            guard let token = currentAccessToken else { done(.failure(.message(L("api_must_login_first")))); return }
+            guard let url = URL(string: "\(supabaseURL)/functions/v1/ingredient-scan") else {
+                done(.failure(.message(L("api_invalid_url")))); return
+            }
+            var request = URLRequest(url: url)
+            request.httpMethod = "POST"
+            request.setValue(anonKey, forHTTPHeaderField: "apikey")
+            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.timeoutInterval = timeout
+            request.httpBody = try? JSONSerialization.data(withJSONObject: body)
+
+            URLSession.shared.dataTask(with: request) { data, _, error in
+                if let error = error {
+                    done(.failure(.message(String(format: L("api_network_error"), error.localizedDescription)))); return
+                }
+                guard let data = data,
+                      let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+                    done(.failure(.message(L("api_read_result_failed")))); return
+                }
+                if let code = json["error_code"] as? String {
+                    switch code {
+                    case "unreadable": done(.failure(.unreadable))
+                    case "ad_required": done(.failure(.adRequired))
+                    case "daily_cap": done(.failure(.dailyCap))
+                    default: done(.failure(.message(L("ingscan_server_error"))))
+                    }
+                    return
+                }
+                done(.success(json))
+            }.resume()
+        }
+    }
+}

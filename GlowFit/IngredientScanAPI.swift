@@ -33,7 +33,7 @@ extension GlowFitAPI {
     static func ingredientExtract(imageBase64: String,
                                   completion: @escaping (Result<[String], IngredientScanFailure>) -> Void) {
         callIngredientScan(["action": "extract", "image_base64": imageBase64, "lang": scanLang],
-                           timeout: 45) { result in
+                           timeout: 60) { result in
             switch result {
             case .failure(let f): completion(.failure(f))
             case .success(let json):

@@ -91,7 +91,7 @@ struct IngredientScannerView: View {
     private func read(_ image: UIImage) {
         step = .reading
         // الكتابة صغيرة، فمنخلّي الصورة أوضح من صورة الوجه
-        let base64 = Self.encode(image, maxDimension: 1600, quality: 0.8)
+        let base64 = Self.encode(image, maxDimension: 1600, quality: 0.7)
         GlowFitAPI.ingredientExtract(imageBase64: base64) { res in
             switch res {
             case .success(let list):
@@ -143,7 +143,10 @@ struct IngredientScannerView: View {
         let size = image.size
         let scale = min(1, maxDimension / max(size.width, size.height))
         let newSize = CGSize(width: size.width * scale, height: size.height * scale)
-        let resized = UIGraphicsImageRenderer(size: newSize).image { _ in
+        // scale = 1: بدونها الآيفون بيضرب الحجم ×3 (دقة الشاشة) والصورة بتصير كبيرة كتير وبتعلق بالرفع
+        let format = UIGraphicsImageRendererFormat.default()
+        format.scale = 1
+        let resized = UIGraphicsImageRenderer(size: newSize, format: format).image { _ in
             image.draw(in: CGRect(origin: .zero, size: newSize))
         }
         return (resized.jpegData(compressionQuality: quality) ?? Data()).base64EncodedString()

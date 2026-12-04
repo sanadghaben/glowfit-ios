@@ -67,6 +67,7 @@ struct HomeView: View {
             }
         }
         .onChange(of: selectedTab) { newTab in
+            AppAnalytics.screen("tab_\(newTab)")
             if newTab == .profile {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
                     InterstitialAdManager.shared.showIfAppropriate()

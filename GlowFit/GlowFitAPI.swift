@@ -74,6 +74,7 @@ enum GlowFitAPI {
         UserDefaults.standard.set(Date().timeIntervalSince1970 + Double(expiresIn), forKey: "gf_token_expires_at")
         // بعد أي تسجيل دخول: لو رمز الجهاز (FCM) وصل قبل ما تسجّل دخولها، هلأ وقت نحفظه بحسابها
         syncFCMTokenIfNeeded()
+        AppAnalytics.setUser(userId)
     }
 
     static func clearSession() {
@@ -83,6 +84,7 @@ enum GlowFitAPI {
         UserDefaults.standard.removeObject(forKey: "gf_user_email")
         UserDefaults.standard.removeObject(forKey: "gf_token_expires_at")
         UserDefaults.standard.removeObject(forKey: "gf_fcm_token_saved_for")
+        AppAnalytics.setUser(nil)
     }
 
     static var currentAccessToken: String? {
@@ -193,6 +195,7 @@ enum GlowFitAPI {
 
                     let expiresIn = json["expires_in"] as? Int ?? 3600
                     saveSession(accessToken: accessToken, refreshToken: refreshToken, userId: userId, email: userEmail, expiresIn: expiresIn)
+                    AppAnalytics.login(method: "email")
                     completion(.success(()))
 
                 } else {
@@ -253,6 +256,7 @@ enum GlowFitAPI {
 
                     let expiresIn = json["expires_in"] as? Int ?? 3600
                     saveSession(accessToken: accessToken, refreshToken: refreshToken, userId: userId, email: userEmail, expiresIn: expiresIn)
+                    AppAnalytics.signUp(method: "email")
                     completion(.success(()))
 
                 } else {
@@ -680,6 +684,7 @@ enum GlowFitAPI {
             }
             // نحفظ آخر نتيجة فحص محلياً عشان تضل متاحة حتى لو المستخدمة طلعت من الشاشة ورجعت
             UserDefaults.standard.set(data, forKey: "gf_last_scan_result")
+            AppAnalytics.log("skin_scan_completed")
             finish(.success(result))
         }.resume()
         } // نهاية ensureFreshToken
@@ -936,6 +941,7 @@ enum GlowFitAPI {
             URLSession.shared.dataTask(with: itemsReq) { _, response, _ in
                 DispatchQueue.main.async {
                     let ok = (response as? HTTPURLResponse).map { (200...299).contains($0.statusCode) } ?? false
+                    if ok { AppAnalytics.log("order_placed", ["value": totalPrice, "currency": "SAR", "items": items.count]) }
                     completion(ok ? .success(orderId) : .failure(L("api_order_partial_save")))
                 }
             }.resume()
@@ -1186,6 +1192,7 @@ enum GlowFitAPI {
                    let userEmail = user["email"] as? String {
                     let expiresIn = json["expires_in"] as? Int ?? 3600
                     saveSession(accessToken: accessToken, refreshToken: refreshToken, userId: userId, email: userEmail, expiresIn: expiresIn)
+                    AppAnalytics.login(method: "apple")
                     completion(.success(()))
                 } else {
                     let msg = (json["msg"] as? String) ?? (json["error_description"] as? String) ?? L("api_apple_login_failed_generic")
@@ -1228,6 +1235,7 @@ enum GlowFitAPI {
                    let userEmail = user["email"] as? String {
                     let expiresIn = json["expires_in"] as? Int ?? 3600
                     saveSession(accessToken: accessToken, refreshToken: refreshToken, userId: userId, email: userEmail, expiresIn: expiresIn)
+                    AppAnalytics.login(method: "google")
                     completion(.success(()))
                 } else {
                     let msg = (json["msg"] as? String) ?? (json["error_description"] as? String) ?? L("api_google_login_failed_generic")
@@ -1421,6 +1429,7 @@ enum GlowFitAPI {
                         createRoutine(title: L("routine_morning_name"), timeOfDay: "morning", steps: morningTemplate, bestMatch: bestMatch) { morningOK in
                             createRoutine(title: L("routine_evening_name"), timeOfDay: "evening", steps: eveningTemplate, bestMatch: bestMatch) { eveningOK in
                                 if morningOK && eveningOK {
+                                    AppAnalytics.log("routine_generated")
                                     completion(.success(()))
                                 } else {
                                     completion(.failure(L("api_build_routine_retry")))

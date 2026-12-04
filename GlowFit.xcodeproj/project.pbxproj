@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		A7AAE49D41A4F67B3A0581C3 /* FirebaseMessaging in Frameworks */ = {isa = PBXBuildFile; productRef = D35D026276DE671EEA36D783 /* FirebaseMessaging */; };
 		0E412138B513D5C1BF792F00 /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = 3FA8473631D496AC50586775 /* FirebaseCore */; };
+		5E2A1C9D7F3B4A6E8D0C1F21 /* FirebaseAnalytics in Frameworks */ = {isa = PBXBuildFile; productRef = 5E2A1C9D7F3B4A6E8D0C1F22 /* FirebaseAnalytics */; };
 		4B31F1727A0C121A6A7FD32A /* GoogleSignIn in Frameworks */ = {isa = PBXBuildFile; productRef = FFDB18F2A77F171088133359 /* GoogleSignIn */; };
 		53982A23C103B4D402C7E9E6 /* GoogleMobileAds in Frameworks */ = {isa = PBXBuildFile; productRef = 4644CD6D2346A69EF5F5CD72 /* GoogleMobileAds */; };
 /* End PBXBuildFile section */
@@ -74,6 +75,7 @@
 			files = (
 				A7AAE49D41A4F67B3A0581C3 /* FirebaseMessaging in Frameworks */,
 				0E412138B513D5C1BF792F00 /* FirebaseCore in Frameworks */,
+				5E2A1C9D7F3B4A6E8D0C1F21 /* FirebaseAnalytics in Frameworks */,
 				4B31F1727A0C121A6A7FD32A /* GoogleSignIn in Frameworks */,
 				53982A23C103B4D402C7E9E6 /* GoogleMobileAds in Frameworks */,
 			);
@@ -138,6 +140,7 @@
 			packageProductDependencies = (
 				D35D026276DE671EEA36D783 /* FirebaseMessaging */,
 				3FA8473631D496AC50586775 /* FirebaseCore */,
+				5E2A1C9D7F3B4A6E8D0C1F22 /* FirebaseAnalytics */,
 				FFDB18F2A77F171088133359 /* GoogleSignIn */,
 				4644CD6D2346A69EF5F5CD72 /* GoogleMobileAds */,
 			);
@@ -698,6 +701,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = A283D37D4B67D5AFF5F53974 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
 			productName = FirebaseCore;
+		};
+		5E2A1C9D7F3B4A6E8D0C1F22 /* FirebaseAnalytics */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A283D37D4B67D5AFF5F53974 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseAnalytics;
 		};
 		FFDB18F2A77F171088133359 /* GoogleSignIn */ = {
 			isa = XCSwiftPackageProductDependency;

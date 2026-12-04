@@ -59,6 +59,7 @@ final class RewardedAdManager: NSObject, GADFullScreenContentDelegate {
         ad.present(fromRootViewController: rootVC) { [weak self] in
             guard let self = self else { return }
             self.earnedReward = true
+            AppAnalytics.log("rewarded_ad_earned")
             let callback = self.onReward
             self.onReward = nil
             DispatchQueue.main.async { callback?() }

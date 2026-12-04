@@ -521,8 +521,8 @@ struct RoutineStepCard: View {
         .cornerRadius(18)
         .overlay(RoundedRectangle(cornerRadius: 18).stroke(done ? AuthColors.primaryPurple.opacity(0.2) : Color.white.opacity(0.06), lineWidth: 1))
         .alert(L("routine_delete_confirm_title"), isPresented: $showDeleteConfirm) {
-            Button("حذف", role: .destructive, action: onDelete)
-            Button("إلغاء", role: .cancel) {}
+            Button(L("routine_delete"), role: .destructive, action: onDelete)
+            Button(L("cancel_button"), role: .cancel) {}
         } message: {
             Text(L("routine_delete_confirm_message"))
         }
@@ -591,7 +591,7 @@ struct AddCustomStepSheet: View {
 
             Button(action: {
                 let time: String? = reminderEnabled ? formattedTime(reminderDate) : nil
-                onAdd(title.isEmpty ? "خطوة جديدة" : title, icon, note, time)
+                onAdd(title.isEmpty ? L("routine_new_step") : title, icon, note, time)
                 dismiss()
             }) {
                 Text(L("routine_add_step_button"))
@@ -672,7 +672,7 @@ struct ReminderTimeSheet: View {
             if enabled {
                 Text(isMorning ? L("routine_reminder_time_morning") : L("routine_reminder_time_evening"))
                     .font(.custom("Tajawal-Medium", size: 12)).foregroundColor(.white.opacity(0.5))
-                DatePicker("وقت التذكير", selection: $time, in: RoutineTimeRange.range(isMorning: isMorning), displayedComponents: .hourAndMinute)
+                DatePicker(L("routine_reminder_time"), selection: $time, in: RoutineTimeRange.range(isMorning: isMorning), displayedComponents: .hourAndMinute)
                     .datePickerStyle(.wheel)
                     .colorScheme(.dark)
                     .labelsHidden()

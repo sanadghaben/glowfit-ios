@@ -12,6 +12,23 @@ struct SkinScanView: View {
     @State private var showCamera = false
     @State private var cachedResultExists: Bool? = nil
     @State private var showHelpTips = false
+
+    // إعلان المكافأة (Rewarded): بعد الفحص المجاني، الإعلان بيطلع أول وبعده الكاميرا
+    @State private var isPremium: Bool? = nil
+    @State private var showGalleryPicker = false
+    @State private var adBypassOnce = false   // الإعلان ما اشتغل لسبب تقني: ما منعاقبها
+    @State private var adUnlocked = false     // شافت الإعلان: فحص واحد، بس لهاي الفتحة من الكاميرا/المعرض
+    @State private var didCapture = false     // صوّرت فعلاً ولا سكّرت الكاميرا؟
+    @State private var quotaTick = 0          // بنغيّره عشان الشاشة تعيد حساب الملاحظة
+    @State private var showAdPrompt = false   // رسالة "للحصول على فحص آخر شوفي إعلان مجاني"
+    @State private var pendingOpen: (() -> Void)? = nil
+
+    /// لازم تشوف إعلان قبل الفحص الجاي؟
+    private var needsAd: Bool {
+        _ = quotaTick
+        if isPremium == true || !RewardedAdManager.shared.isConfigured { return false }
+        return !ScanQuota.hasFreeScan && !adUnlocked && !adBypassOnce
+    }
     
     var body: some View {
         ZStack {
@@ -126,9 +143,25 @@ struct SkinScanView: View {
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, 40)
                     }
+
+                    // ملاحظة: الفحص المجاني لليوم خلص، والفحص الجاي بعد إعلان قصير
+                    if needsAd {
+                        HStack(alignment: .top, spacing: 6) {
+                            Image(systemName: "play.rectangle.fill")
+                            Text(L("scanad_note_free_used"))
+                                .fixedSize(horizontal: false, vertical: true) // النص كامل بدون قص
+                        }
+                        .font(.custom("Tajawal-Medium", size: 13))
+                        .foregroundColor(Color(red: 251/255, green: 191/255, blue: 36/255))
+                        .multilineTextAlignment(.center)
+                        .padding(.vertical, 8).padding(.horizontal, 14)
+                        .background(Color(red: 251/255, green: 191/255, blue: 36/255).opacity(0.12))
+                        .cornerRadius(10)
+                        .padding(.horizontal, 30)
+                    }
                     
                     HStack(spacing: 40) {
-                        Button(action: {}) {
+                        Button(action: { openAfterAdIfNeeded { showGalleryPicker = true } }) {
                             Image(systemName: "photo.on.rectangle")
                                 .font(.system(size: 22))
                                 .foregroundColor(.white)
@@ -136,19 +169,21 @@ struct SkinScanView: View {
                                 .background(Color.white.opacity(0.1))
                                 .clipShape(Circle())
                         }
-                        .overlay(
-                            PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
-                                Color.clear
+                        .photosPicker(isPresented: $showGalleryPicker, selection: $selectedPhotoItem, matching: .images)
+                        .onChange(of: showGalleryPicker) { isOpen in
+                            // سكّرت المعرض بدون ما تختار صورة: الإعلان راح، والمرة الجاي إعلان جديد
+                            guard !isOpen else { return }
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                                if selectedPhotoItem == nil && !showAnalyzing { resetAdUnlock() }
                             }
-                            .frame(width: 50, height: 50)
-                        )
+                        }
                         
                         // Capture Button
                         Button(action: {
                             if CameraAvailability.isAvailable {
-                                showCamera = true
+                                openAfterAdIfNeeded { showCamera = true }
                             } else {
-                                errorMessage = "الكاميرا مش متوفرة على هذا الجهاز (المحاكي مثلاً)، استخدمي زر المعرض."
+                                errorMessage = L("scan_camera_unavailable")
                             }
                         }) {
                             ZStack {
@@ -207,6 +242,31 @@ struct SkinScanView: View {
         .autoLayoutDirection()
         .onAppear {
             cachedResultExists = GlowFitAPI.getLastCachedScanResult() != nil
+            RewardedAdManager.shared.preload() // نجهّز الإعلان من هلأ عشان يطلع فوراً وقت الحاجة
+            ScanQuota.refreshFromServer { quotaTick += 1 } // عدد فحوصات اليوم من السيرفر
+            if isPremium == nil {
+                GlowFitAPI.fetchMyProfile { result in
+                    if case .success(let profile) = result {
+                        isPremium = (profile.subscription_tier == "premium")
+                    } else {
+                        isPremium = false
+                    }
+                }
+            }
+        }
+        // رسالة قبل الإعلان: للحصول على فحص آخر شوفي إعلان قصير مجاناً
+        .alert(L("scanad_alert_title"), isPresented: $showAdPrompt) {
+            Button(L("scanad_alert_watch")) {
+                let open = pendingOpen
+                pendingOpen = nil
+                // نستنى الرسالة تختفي قبل ما نعرض الإعلان، وإلا iOS ما بيقبل يعرضه
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                    if let open { showRewardedAdThen(open) }
+                }
+            }
+            Button(L("scanad_alert_cancel"), role: .cancel) { pendingOpen = nil }
+        } message: {
+            Text(L("scanad_alert_body"))
         }
         .onChange(of: selectedPhotoItem) { newItem in
             guard let newItem = newItem else { return }
@@ -215,8 +275,13 @@ struct SkinScanView: View {
         .sheet(item: $scanResult) { result in
             SkinScanResultView(result: result, onDismiss: { scanResult = nil })
         }
-        .fullScreenCover(isPresented: $showCamera) {
+        .fullScreenCover(isPresented: $showCamera, onDismiss: {
+            // سكّرت الكاميرا بدون ما تصوّر: الإعلان راح، والمرة الجاي إعلان جديد
+            if !didCapture { resetAdUnlock() }
+            didCapture = false
+        }) {
             CameraCapture(onImageCaptured: { image in
+                didCapture = true
                 Task { await handleCapturedImage(image) }
             })
             .ignoresSafeArea()
@@ -231,27 +296,7 @@ struct SkinScanView: View {
     private func handleCapturedImage(_ uiImage: UIImage) async {
         errorMessage = nil
         let resizedBase64 = resizeAndEncode(uiImage, maxDimension: 800, quality: 0.7)
-
-        await MainActor.run {
-            withAnimation {
-                isScanning = true
-                showAnalyzing = true
-            }
-        }
-
-        GlowFitAPI.analyzeSkin(imageBase64: resizedBase64) { result in
-            withAnimation {
-                isScanning = false
-                showAnalyzing = false
-            }
-            switch result {
-            case .success(let scan):
-                scanResult = scan
-                cachedResultExists = true
-            case .failure(let message):
-                errorMessage = message
-            }
-        }
+        await MainActor.run { startScan(resizedBase64) }
     }
 
     private func handleSelectedPhoto(_ item: PhotosPickerItem) async {
@@ -259,36 +304,108 @@ struct SkinScanView: View {
         do {
             guard let data = try await item.loadTransferable(type: Data.self),
                   let uiImage = UIImage(data: data) else {
-                await MainActor.run { errorMessage = "تعذّر قراءة الصورة، جرّبي صورة تانية" }
+                await MainActor.run {
+                    errorMessage = L("scan_image_read_failed")
+                    selectedPhotoItem = nil
+                }
                 return
             }
-
             let resizedBase64 = resizeAndEncode(uiImage, maxDimension: 800, quality: 0.7)
-
             await MainActor.run {
-                withAnimation {
-                    isScanning = true
-                    showAnalyzing = true
-                }
-            }
-
-            GlowFitAPI.analyzeSkin(imageBase64: resizedBase64) { result in
-                withAnimation {
-                    isScanning = false
-                    showAnalyzing = false
-                }
-                switch result {
-                case .success(let scan):
-                    scanResult = scan
-                    cachedResultExists = true
-                case .failure(let message):
-                    errorMessage = message
-                }
                 selectedPhotoItem = nil
+                startScan(resizedBase64)
             }
         } catch {
             await MainActor.run {
-                errorMessage = "صار خطأ أثناء تحميل الصورة"
+                errorMessage = L("scan_image_load_error")
+                selectedPhotoItem = nil
+            }
+        }
+    }
+
+    // MARK: - قرار: فحص مجاني، فحص مفتوح بإعلان، ولا بوابة الإعلان
+
+    private enum ScanKind { case unlimited, free }
+
+    private func resetAdUnlock() {
+        adUnlocked = false
+        adBypassOnce = false
+        quotaTick += 1
+    }
+
+    private func startScan(_ base64: String) {
+        if isPremium == true || !RewardedAdManager.shared.isConfigured {
+            runScan(base64, kind: .unlimited)
+        } else if ScanQuota.hasFreeScan {
+            runScan(base64, kind: .free)
+        } else {
+            // شافت الإعلان (أو الإعلان ما اشتغل): الفحص بيمشي، والفحص الجاي بدّه إعلان جديد
+            resetAdUnlock()
+            runScan(base64, kind: .unlimited)
+        }
+    }
+
+    /// إذا لازم إعلان: منعرضه أول، ولما تكمّله منفتح الكاميرا/المعرض. وإلا منفتحهم فوراً.
+    private func openAfterAdIfNeeded(_ open: @escaping () -> Void) {
+        errorMessage = nil
+        guard needsAd else { open(); return }
+        RewardedAdManager.shared.preload()
+        pendingOpen = open
+        showAdPrompt = true
+    }
+
+    private func showRewardedAdThen(_ open: @escaping () -> Void) {
+        let shown = RewardedAdManager.shared.present(
+            onReward: {
+                adUnlocked = true
+                quotaTick += 1
+            },
+            onFinish: { outcome in
+                switch outcome {
+                case .earned:
+                    // نستنى الإعلان يختفي عن الشاشة قبل ما نفتح الكاميرا
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { open() }
+                case .closedEarly:
+                    errorMessage = L("scanad_not_finished")
+                case .failedToShow:
+                    adBypassOnce = true
+                    quotaTick += 1
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { open() }
+                }
+            }
+        )
+        if !shown {
+            // الإعلان مش جاهز (نت ضعيف مثلاً): ما منوقفها
+            adBypassOnce = true
+            quotaTick += 1
+            RewardedAdManager.shared.preload()
+            open()
+        }
+    }
+
+    private func runScan(_ base64: String, kind: ScanKind) {
+        withAnimation {
+            isScanning = true
+            showAnalyzing = true
+        }
+        GlowFitAPI.analyzeSkin(imageBase64: base64) { result in
+            withAnimation {
+                isScanning = false
+                showAnalyzing = false
+            }
+            switch result {
+            case .success(let scan):
+                // منحسب الفحص بس إذا نجح، عشان الفشل ما ياكل من رصيدها
+                switch kind {
+                case .free: ScanQuota.recordFreeScan()
+                case .unlimited: break
+                }
+                ScanQuota.serverScansToday += 1
+                quotaTick += 1
+                scanResult = scan
+                cachedResultExists = true
+            case .failure(let message):
+                errorMessage = message
             }
         }
     }
@@ -325,10 +442,6 @@ struct SkinScanView: View {
 struct SkinScanResultView: View {
     let result: GlowFitAPI.SkinScanResult
     let onDismiss: () -> Void
-
-    private let skinLabels: [String: String] = [
-        "دهنية": "دهنية", "جافة": "جافة", "مختلطة": "مختلطة", "عادية": "عادية", "حساسة": "حساسة"
-    ]
 
     var body: some View {
         ZStack {
@@ -392,7 +505,7 @@ struct SkinScanResultView: View {
                     }
 
                     if let type = result.type_skin {
-                        Text(type)
+                        Text(DataLabels.skinType(type))
                             .font(.custom("Tajawal-Bold", size: 18))
                             .foregroundColor(AuthColors.primaryPink)
                             .padding(.horizontal, 20).padding(.vertical, 8)
@@ -415,13 +528,13 @@ struct SkinScanResultView: View {
                     }
 
                     VStack(spacing: 14) {
-                        metricRow("💧 مستوى الترطيب", result.moisture_level != nil ? "\(result.moisture_level!)%" : nil)
-                        metricRow("🕳 حالة المسام", result.pores_condition)
-                        metricRow("👁 الهالات السوداء", result.dark_circles_percentage != nil ? "\(result.dark_circles_percentage!)%" : nil)
-                        metricRow("🟤 التصبغات", result.pigmentation)
-                        metricRow("✨ حساسية البشرة", result.sensitivity)
-                        metricRow("🔴 نسبة الحبوب", result.acne_percentage != nil ? "\(result.acne_percentage!)%" : nil)
-                        metricRow("〰️ الخطوط الدقيقة", result.fine_lines_percentage != nil ? "\(result.fine_lines_percentage!)%" : nil)
+                        metricRow("💧 \(L("metric_moisture"))", result.moisture_level != nil ? "\(result.moisture_level!)%" : nil)
+                        metricRow("🕳 \(L("metric_pores"))", result.pores_condition)
+                        metricRow("👁 \(L("metric_dark_circles"))", result.dark_circles_percentage != nil ? "\(result.dark_circles_percentage!)%" : nil)
+                        metricRow("🟤 \(L("metric_pigmentation"))", result.pigmentation)
+                        metricRow("✨ \(L("metric_sensitivity"))", result.sensitivity)
+                        metricRow("🔴 \(L("metric_acne_percent"))", result.acne_percentage != nil ? "\(result.acne_percentage!)%" : nil)
+                        metricRow("〰️ \(L("metric_fine_lines"))", result.fine_lines_percentage != nil ? "\(result.fine_lines_percentage!)%" : nil)
                     }
                     .padding(20)
                     .background(Color.white.opacity(0.04))

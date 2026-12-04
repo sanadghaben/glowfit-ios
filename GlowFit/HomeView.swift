@@ -67,6 +67,7 @@ struct HomeView: View {
             }
         }
         .onChange(of: selectedTab) { newTab in
+            AppAnalytics.screen("tab_\(newTab)")
             if newTab == .profile {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
                     InterstitialAdManager.shared.showIfAppropriate()
@@ -188,7 +189,7 @@ struct HomeHeaderView: View {
         .onAppear {
             GlowFitAPI.fetchMyProfile { result in
                 if case .success(let profile) = result {
-                    fullName = profile.full_name ?? "بدون اسم"
+                    fullName = profile.full_name ?? L("account_no_name")
                     avatarURL = profile.avatar_url
                 }
             }
@@ -410,7 +411,7 @@ struct DailyRoutineView: View {
                         RoutineItemView(
                             icon: step.icon ?? "✨",
                             iconBgColor: AuthColors.primaryPurple.opacity(0.15),
-                            title: step.title ?? "خطوة",
+                            title: step.title ?? L("routine_step_default_name"),
                             time: step.products?.name ?? (step.custom_note ?? ""),
                             isCompleted: completedIds.contains(step.id)
                         )

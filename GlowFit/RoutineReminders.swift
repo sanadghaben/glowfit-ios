@@ -25,7 +25,7 @@ enum RoutineReminders {
         guard parts.count == 2 else { return }
 
         let content = UNMutableNotificationContent()
-        content.title = isMorning ? "روتين صباحي ☀️" : "روتين مسائي 🌙"
+        content.title = isMorning ? L("reminder_morning_title") : L("reminder_evening_title")
         content.body = title
         content.sound = .default
         content.userInfo = ["route": "routine"] // عشان لما تضغط عليه ننقّلها لصفحة الروتين مباشرة
@@ -57,7 +57,7 @@ enum RoutineReminders {
         for step in steps {
             if let time = step.reminder_time, !time.isEmpty {
                 let isMorning = morningRoutineIds.contains(step.routine_id)
-                schedule(stepId: step.id, title: step.title ?? "خطوة روتينك", time: time, isMorning: isMorning)
+                schedule(stepId: step.id, title: step.title ?? L("reminder_step_default"), time: time, isMorning: isMorning)
             }
         }
     }

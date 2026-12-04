@@ -53,6 +53,7 @@ extension GlowFitAPI {
                 let list = (json["ingredients"] as? [String]) ?? []
                 let source = IngredientSource(rawValue: json["source"] as? String ?? "") ?? .label
                 let product = json["product"] as? String ?? ""
+                AppAnalytics.log(list.isEmpty ? "ingredient_scan_unreadable" : "ingredient_scan_read", ["source": source.rawValue])
                 completion(list.isEmpty ? .failure(.unreadable)
                            : .success(ExtractedIngredients(names: list, source: source, product: product)))
             }
@@ -80,6 +81,7 @@ extension GlowFitAPI {
                                        second: d["second"] as? String ?? "",
                                        note: d["note"] as? String ?? "")
                 }
+                AppAnalytics.log("ingredient_scan_completed", ["percent": percent, "rewarded": rewarded ? 1 : 0])
                 completion(.success(IngredientScanResult(
                     percent: percent,
                     ingredients: items,

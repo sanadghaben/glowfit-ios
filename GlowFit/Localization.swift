@@ -36,7 +36,8 @@ enum AppLanguage {
 /// دالة الترجمة الأساسية — L("مفتاح") بترجع النص المناسب حسب لغة الجهاز
 func L(_ key: String) -> String {
     let dict = AppLanguage.isArabic ? AppStrings.ar : AppStrings.en
-    return dict[key] ?? key
+    if let v = dict[key] { return v }
+    return (AppLanguage.isArabic ? CommunityStrings.ar : CommunityStrings.en)[key] ?? key
 }
 
 /// امتداد بسيط عشان أي شاشة تطبّق الاتجاه الصحيح تلقائياً بسطر واحد بدل ما تثبّته يدوياً

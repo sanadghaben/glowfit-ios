@@ -94,6 +94,7 @@ class AppDelegate: NSObject, UIApplicationDelegate, MessagingDelegate, UNUserNot
             let tab: Tab? = {
                 switch route {
                 case "reports": return .reports
+                case "community", "support": return .community
                 case "routine": return .routine
                 case "home", "store": return .home // المتجر بيتفتح كـ sheet من الرئيسية
                 default: return nil

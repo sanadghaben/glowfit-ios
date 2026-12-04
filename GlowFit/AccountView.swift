@@ -364,6 +364,11 @@ struct SettingsSection: View {
 
                 Divider().background(Color.white.opacity(0.04))
 
+                // المجتمع: المحفوظات، المحظورين، وكرت "هل أنت مختص؟"
+                CommunityAccountRows()
+
+                Divider().background(Color.white.opacity(0.04))
+
                 // Help
                 SettingsRow(
                     icon: "questionmark.circle.fill", iconBg: Color.purple.opacity(0.15), iconColor: .purple,

@@ -122,6 +122,7 @@ struct NotificationsView: View {
             let tab: Tab? = {
                 switch route {
                 case "reports": return .reports
+                case "community", "support": return .community
                 case "routine": return .routine
                 case "store": return .home // المتجر بيتفتح كـ sheet من الرئيسية
                 case "home": return .home

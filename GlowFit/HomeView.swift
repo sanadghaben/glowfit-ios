@@ -36,6 +36,10 @@ struct HomeView: View {
                         .opacity(selectedTab == .reports ? 1 : 0)
                         .allowsHitTesting(selectedTab == .reports)
 
+                    CommunityView(isActive: selectedTab == .community)
+                        .opacity(selectedTab == .community ? 1 : 0)
+                        .allowsHitTesting(selectedTab == .community)
+
                     RoutineView()
                         .opacity(selectedTab == .routine ? 1 : 0)
                         .allowsHitTesting(selectedTab == .routine)
@@ -534,7 +538,8 @@ struct RoutineItemView: View {
 enum Tab {
     case home
     case scan
-    case reports
+    case reports    // ما إله زر بالتاب بار، بيتفتح من كرت "تقرير مفصّل" بالرئيسية والإشعارات
+    case community
     case routine
     case profile
 }
@@ -559,7 +564,7 @@ struct CustomTabBar: View {
             // Tab Bar Items
             HStack(spacing: 0) {
                 TabBarItem(icon: "house.fill", title: L("tab_home"), tab: .home, selectedTab: $selectedTab)
-                TabBarItem(icon: "chart.bar.fill", title: L("tab_reports"), tab: .reports, selectedTab: $selectedTab)
+                TabBarItem(icon: "person.2.fill", title: L("tab_community"), tab: .community, selectedTab: $selectedTab)
                 
                 // Prominent Center Scan Button
                 VStack(spacing: 4) {

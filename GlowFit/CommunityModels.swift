@@ -115,6 +115,39 @@ struct CommunityPost: Identifiable, Hashable {
     var timeAgo: String { GlowFitAPI.humanRelativeDate(createdAt) }
 }
 
+// MARK: - منشوراتي (للمختص): حالة كل منشور
+
+enum MyPostStatus: String {
+    case live, pending_review, rejected, hidden, auto_hidden
+    init(server: String?) { self = MyPostStatus(rawValue: server ?? "") ?? .live }
+    var label: String {
+        switch self {
+        case .live: return L("community_status_live")
+        case .pending_review: return L("community_status_review")
+        case .rejected: return L("community_status_rejected")
+        case .hidden, .auto_hidden: return L("community_status_hidden")
+        }
+    }
+    var color: Color {
+        switch self {
+        case .live: return CommunityColors.success
+        case .pending_review: return Color(red: 251/255, green: 191/255, blue: 36/255)
+        case .rejected, .hidden, .auto_hidden: return Color(red: 253/255, green: 164/255, blue: 175/255)
+        }
+    }
+}
+
+struct MyPost: Identifiable, Equatable {
+    var post: CommunityPost
+    var status: MyPostStatus
+    var reviewNote: String?
+    var approved: Bool
+    var id: String { post.id }
+}
+
+/// كم منشور لازم ينقبل قبل ما تصير المنشورات تنزل مباشرة
+let communityReviewQuota = 3
+
 // MARK: - طلب التوثيق
 
 enum ApplicationStatus: String {

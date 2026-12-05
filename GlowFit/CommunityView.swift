@@ -16,12 +16,17 @@ final class CommunityStore: ObservableObject {
     @Published var filter: CommunityFilter = .all
     @Published var loading = false
     @Published var error: String?
+    /// للمختص: كم منشور انقبل من أول 3 (بتحدد إذا المنشور الجديد بيروح للمراجعة)
+    @Published var approvedCount = communityReviewQuota
 
     func load() {
         loading = true
         error = nil
         CommunityAPI.fetchMe { [weak self] me in
             self?.me = me
+            if me?.isExpert == true {
+                CommunityAPI.fetchMyPosts { _, count in self?.approvedCount = count }
+            }
         }
         CommunityAPI.fetchFeed(filter: filter) { [weak self] result in
             guard let self else { return }
@@ -58,6 +63,7 @@ struct CommunityView: View {
     @State private var showStatus = false
     @State private var composeKind: PostKind?
     @State private var showSupport = false
+    @State private var myPosts: MyPostsRoute?
     @State private var showEditProfile = false
     @State private var openPost: CommunityPost?
     @State private var openExpert: ExpertRef?
@@ -118,7 +124,11 @@ struct CommunityView: View {
         }
         .fullScreenCover(isPresented: $showApply, onDismiss: { store.load() }) { ExpertApplyView() }
         .sheet(isPresented: $showStatus) { ExpertStatusView(me: store.me, reapply: { showStatus = false; after { showApply = true } }) }
-        .fullScreenCover(item: $composeKind, onDismiss: { store.load() }) { kind in ComposePostView(kind: kind) }
+        .fullScreenCover(item: $composeKind, onDismiss: { store.load() }) { kind in
+            ComposePostView(kind: kind, inReview: store.approvedCount < communityReviewQuota,
+                            onSent: { toReview in if toReview { after { myPosts = MyPostsRoute(toast: true) } } })
+        }
+        .fullScreenCover(item: $myPosts, onDismiss: { store.load() }) { route in MyPostsView(showSentToast: route.toast) }
         .sheet(isPresented: $showSupport) { ExpertSupportChatView() }
         .sheet(isPresented: $showEditProfile) { EditExpertProfileView(openSupport: { showEditProfile = false; after { showSupport = true } }) }
     }
@@ -179,6 +189,7 @@ struct CommunityView: View {
                 }
                 ExpertComposerBox(compose: { composeKind = $0 },
                                   openSupport: { showSupport = true },
+                                  openMyPosts: { myPosts = MyPostsRoute(toast: false) },
                                   openProfile: { showEditProfile = true })
             } else if me.isPending {
                 PendingApplicationCard(submittedAt: me.application?.submittedAt) { showStatus = true }
@@ -212,6 +223,9 @@ struct CommunityNavStack<Content: View>: View {
         .autoLayoutDirection()
     }
 }
+
+/// فتح "منشوراتي" (مع أو بدون رسالة "انبعت للمراجعة")
+struct MyPostsRoute: Identifiable { let id = UUID(); let toast: Bool }
 
 /// مرجع لمختص عشان نفتح ملفه
 struct ExpertRef: Identifiable, Hashable { let id: String }
@@ -485,6 +499,7 @@ struct CongratsBanner: View {
 struct ExpertComposerBox: View {
     let compose: (PostKind) -> Void
     let openSupport: () -> Void
+    let openMyPosts: () -> Void
     let openProfile: () -> Void
 
     var body: some View {
@@ -514,6 +529,10 @@ struct ExpertComposerBox: View {
             .overlay(RoundedRectangle(cornerRadius: 18).stroke(AuthColors.primaryPurple.opacity(0.35), lineWidth: 1))
 
             HStack {
+                Button(action: openMyPosts) {
+                    Label(L("community_my_posts"), systemImage: "list.bullet.rectangle")
+                        .font(.custom("Tajawal-Bold", size: 12)).foregroundColor(AuthColors.primaryPink).frame(minHeight: 36)
+                }
                 Spacer()
                 Button(action: openSupport) {
                     Label(L("community_admin_chat"), systemImage: "bubble.left.and.bubble.right")

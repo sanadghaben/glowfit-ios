@@ -12,6 +12,12 @@ struct ComposePostView: View {
     @State var kind: PostKind
     var editing: CommunityPost? = nil
     var onSaved: ((CommunityPost) -> Void)? = nil
+    /// لسا بفترة المراجعة (أقل من 3 منشورات انقبلت): المنشور الجديد بيروح للإدارة أول
+    var inReview: Bool = false
+    /// تعديل منشور مرفوض وإعادة إرساله للمراجعة
+    var resendRejected: Bool = false
+    /// بعد النشر: true إذا راح للمراجعة
+    var onSent: ((Bool) -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
 
     @State private var title = ""
@@ -122,10 +128,17 @@ struct ComposePostView: View {
                     .padding(20)
                 }
 
-                GradientButton(title: editing == nil ? L("community_publish") : L("community_save_changes"),
-                               loading: busy, disabled: !canPublish, action: publish)
-                    .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 20)
-                    .background(Color(red: 14/255, green: 13/255, blue: 22/255))
+                VStack(spacing: 8) {
+                    if (inReview && editing == nil) || resendRejected {
+                        Text(L("community_review_note"))
+                            .font(.custom("Tajawal-Regular", size: 12))
+                            .foregroundColor(Color(red: 252/255, green: 211/255, blue: 77/255))
+                            .multilineTextAlignment(.center)
+                    }
+                    GradientButton(title: buttonTitle, loading: busy, disabled: !canPublish, action: publish)
+                }
+                .padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 20)
+                .background(Color(red: 14/255, green: 13/255, blue: 22/255))
             }
         }
         .autoLayoutDirection()
@@ -134,6 +147,12 @@ struct ComposePostView: View {
                 title = p.title; bodyText = p.body; videoURL = p.videoURL ?? ""
             }
         }
+    }
+
+    private var buttonTitle: String {
+        if resendRejected { return L("community_resend_review") }
+        if editing != nil { return L("community_save_changes") }
+        return inReview ? L("community_send_review") : L("community_publish")
     }
 
     private func field<Content: View>(_ label: String, @ViewBuilder _ content: () -> Content) -> some View {
@@ -150,7 +169,7 @@ struct ComposePostView: View {
         let b = bodyText.trimmingCharacters(in: .whitespacesAndNewlines)
         let v = kind == .video ? videoURL.trimmingCharacters(in: .whitespaces) : nil
         if let p = editing {
-            CommunityAPI.updatePost(id: p.id, title: t, body: b, videoURL: v) { ok in
+            CommunityAPI.updatePost(id: p.id, title: t, body: b, videoURL: v, resend: resendRejected) { ok in
                 busy = false
                 if ok {
                     var u = p; u.title = t; u.body = b; u.videoURL = v
@@ -161,7 +180,10 @@ struct ComposePostView: View {
             CommunityAPI.createPost(kind: kind, title: t, body: b, videoURL: v, imageData: imageData) { result in
                 busy = false
                 switch result {
-                case .success: AppAnalytics.log("community_post_created", ["kind": kind.rawValue]); dismiss()
+                case .success(let toReview):
+                    AppAnalytics.log("community_post_created", ["kind": kind.rawValue, "review": toReview ? 1 : 0])
+                    onSent?(toReview)
+                    dismiss()
                 case .failure(let e): error = e
                 }
             }

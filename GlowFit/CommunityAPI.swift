@@ -198,15 +198,17 @@ enum CommunityAPI {
                        options: [.regularExpression, .caseInsensitive]) != nil
     }
 
+    /// النتيجة: true إذا المنشور راح للمراجعة، false إذا نزل مباشرة
     static func createPost(kind: PostKind, title: String, body: String, videoURL: String?, imageData: Data?,
-                           completion: @escaping (Result<Void, String>) -> Void) {
+                           completion: @escaping (Result<Bool, String>) -> Void) {
         guard let uid = me else { completion(.failure(L("api_must_login_first"))); return }
         func insert(imageURL: String?) {
             var row: [String: Any] = ["author_id": uid, "kind": kind.rawValue, "title": title, "body": body]
             if let videoURL { row["video_url"] = videoURL }
             if let imageURL { row["image_url"] = imageURL }
-            rest("POST", "community_posts", body: row, prefer: "return=minimal") { data, code in
-                ok(code) ? completion(.success(())) : completion(.failure(message(data)))
+            rest("POST", "community_posts?select=status", body: row, prefer: "return=representation") { data, code in
+                guard ok(code) else { completion(.failure(message(data))); return }
+                completion(.success((rows(data).first?["status"] as? String) == "pending_review"))
             }
         }
         if let imageData, let jpg = compressedJPEG(imageData) {
@@ -219,8 +221,25 @@ enum CommunityAPI {
         }
     }
 
-    static func updatePost(id: String, title: String, body: String, videoURL: String?, completion: @escaping (Bool) -> Void) {
+    /// منشوراتي مع حالتها (منشور / قيد المراجعة / مرفوض)، وكم واحد انقبل من أول 3
+    static func fetchMyPosts(completion: @escaping ([MyPost], Int) -> Void) {
+        guard let uid = me else { completion([], 0); return }
+        rest("GET", "community_posts?author_id=eq.\(uid)&status=neq.deleted&select=id,author_id,kind,title,body,video_url,image_url,status,review_note,approved_at,likes_count,saves_count,created_at&order=created_at.desc") { data, _ in
+            let list: [MyPost] = rows(data).compactMap { d in
+                guard var p = post(from: d) else { return nil }
+                p.authorName = ""
+                return MyPost(post: p, status: MyPostStatus(server: d["status"] as? String),
+                              reviewNote: d["review_note"] as? String,
+                              approved: d["approved_at"] as? String != nil)
+            }
+            completion(list, list.filter(\.approved).count)
+        }
+    }
+
+    static func updatePost(id: String, title: String, body: String, videoURL: String?, resend: Bool = false,
+                           completion: @escaping (Bool) -> Void) {
         var row: [String: Any] = ["title": title, "body": body]
+        if resend { row["status"] = "pending_review" }   // منشور مرفوض انعدّل وانبعت للمراجعة من جديد
         row["video_url"] = videoURL.map { $0 as Any } ?? NSNull()
         rest("PATCH", "community_posts?id=eq.\(id)", body: row, prefer: "return=minimal") { _, c in completion(ok(c)) }
     }

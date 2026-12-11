@@ -274,8 +274,9 @@ struct DocumentPickerRow: View {
         .photosPicker(isPresented: $showPhotos, selection: $photoItem, matching: .images)
         .onChange(of: photoItem) { item in
             Task {
+                // صورة الموبايل الأصلية ممكن تكون 5 ميجا: منصغّرها (أطول ضلع 2000 بكسل، بتضل مقروءة) عشان الرفع يكون سريع
                 guard let data = try? await item?.loadTransferable(type: Data.self),
-                      let img = UIImage(data: data), let jpg = img.jpegData(compressionQuality: 0.8) else { return }
+                      let jpg = CommunityAPI.compressedJPEG(data, maxSide: 2000) else { return }
                 doc = PickedDocument(data: jpg, ext: "jpg", mime: "image/jpeg")
             }
         }

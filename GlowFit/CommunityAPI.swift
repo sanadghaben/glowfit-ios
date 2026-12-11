@@ -71,7 +71,6 @@ enum CommunityAPI {
             req.setValue(GlowFitAPI.anonKey, forHTTPHeaderField: "apikey")
             req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
             req.setValue(mime, forHTTPHeaderField: "Content-Type")
-            req.setValue("true", forHTTPHeaderField: "x-upsert")
             req.httpBody = data
             req.timeoutInterval = 60
             URLSession.shared.dataTask(with: req) { _, resp, _ in

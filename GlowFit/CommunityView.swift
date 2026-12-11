@@ -365,7 +365,7 @@ struct CommunityInfoNote: View {
     }
 }
 
-struct GradientButton: View {
+struct CommunityGradientButton: View {
     let title: String
     var loading = false
     var disabled = false
@@ -582,7 +582,7 @@ struct CommunityTermsSheet: View {
                 .buttonStyle(.plain)
                 Button(L("community_terms_read")) { showTerms = true }
                     .font(.custom("Tajawal-Bold", size: 13)).foregroundColor(AuthColors.primaryPink)
-                GradientButton(title: L("community_terms_accept"), disabled: !agreed, action: accept)
+                CommunityGradientButton(title: L("community_terms_accept"), disabled: !agreed, action: accept)
             }
             .padding(20)
         }

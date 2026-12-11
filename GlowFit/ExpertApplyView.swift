@@ -156,7 +156,7 @@ struct ExpertApplyView: View {
                 .padding(20)
             }
 
-            GradientButton(title: L("community_apply_send"), loading: busy, disabled: !canSend, action: send)
+            CommunityGradientButton(title: L("community_apply_send"), loading: busy, disabled: !canSend, action: send)
                 .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 20)
         }
     }
@@ -170,7 +170,7 @@ struct ExpertApplyView: View {
                 .multilineTextAlignment(.center).lineSpacing(5)
             ApplicationSteps(step: 1).padding(.horizontal, 20)
             Spacer()
-            GradientButton(title: L("community_done"), action: { dismiss() })
+            CommunityGradientButton(title: L("community_done"), action: { dismiss() })
         }
         .padding(24)
     }
@@ -286,7 +286,7 @@ struct ExpertStatusView: View {
                     }
                     Text(L("community_status_rejected_body")).font(.custom("Tajawal-Regular", size: 14)).foregroundColor(CommunityColors.body)
                     Spacer()
-                    GradientButton(title: L("community_reapply"), action: reapply)
+                    CommunityGradientButton(title: L("community_reapply"), action: reapply)
                 case .approved:
                     Image(systemName: "checkmark.seal.fill").font(.system(size: 44)).foregroundColor(CommunityColors.success)
                     Text(L("community_status_approved_title")).font(.custom("Tajawal-ExtraBold", size: 22)).foregroundColor(CommunityColors.text)

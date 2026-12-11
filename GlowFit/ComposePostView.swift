@@ -135,7 +135,7 @@ struct ComposePostView: View {
                             .foregroundColor(Color(red: 252/255, green: 211/255, blue: 77/255))
                             .multilineTextAlignment(.center)
                     }
-                    GradientButton(title: buttonTitle, loading: busy, disabled: !canPublish, action: publish)
+                    CommunityGradientButton(title: buttonTitle, loading: busy, disabled: !canPublish, action: publish)
                 }
                 .padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 20)
                 .background(Color(red: 14/255, green: 13/255, blue: 22/255))

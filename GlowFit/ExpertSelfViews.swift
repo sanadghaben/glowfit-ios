@@ -7,6 +7,7 @@
 //
 
 import SwiftUI
+import Combine
 import PhotosUI
 
 // MARK: - ملفي المهني
@@ -43,7 +44,7 @@ struct EditExpertProfileView: View {
 
                 if let p = profile {
                     ScrollView { form(p).padding(20) }
-                    GradientButton(title: saved ? L("community_saved_ok") : L("community_save_changes"), loading: busy, action: save)
+                    CommunityGradientButton(title: saved ? L("community_saved_ok") : L("community_save_changes"), loading: busy, action: save)
                         .padding(.horizontal, 20).padding(.bottom, 20).padding(.top, 8)
                 } else {
                     Spacer(); ProgressView().tint(.white); Spacer()

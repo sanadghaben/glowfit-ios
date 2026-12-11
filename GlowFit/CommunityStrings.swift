@@ -7,6 +7,15 @@
 
 enum CommunityStrings {
     static let ar: [String: String] = [
+        "community_missing_title": "كمّل هدول عشان تبعت الطلب:",
+        "community_missing_photo": "صورة الملف الشخصي",
+        "community_missing_name": "الاسم الكامل (3 أحرف على الأقل)",
+        "community_missing_country": "الدولة",
+        "community_missing_focus": "التخصص",
+        "community_missing_bio": "النبذة التعريفية (10 أحرف على الأقل)",
+        "community_missing_cert": "الشهادة أو المؤهل",
+        "community_missing_license": "إثبات مزاولة المهنة أو الترخيص",
+        "community_missing_agree": "الموافقة على الشروط (المربع تحت)",
         "community_status_live": "منشور",
         "community_status_review": "قيد المراجعة",
         "community_status_rejected": "مرفوض",
@@ -208,6 +217,15 @@ enum CommunityStrings {
     ]
 
     static let en: [String: String] = [
+        "community_missing_title": "Complete these to send your request:",
+        "community_missing_photo": "Profile photo",
+        "community_missing_name": "Full name (at least 3 letters)",
+        "community_missing_country": "Country",
+        "community_missing_focus": "Focus",
+        "community_missing_bio": "Short bio (at least 10 characters)",
+        "community_missing_cert": "Degree or certificate",
+        "community_missing_license": "Practice license",
+        "community_missing_agree": "Agree to the terms (checkbox below)",
         "community_status_live": "Published",
         "community_status_review": "Under review",
         "community_status_rejected": "Rejected",

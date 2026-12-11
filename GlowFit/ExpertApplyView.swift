@@ -30,6 +30,22 @@ struct ExpertApplyView: View {
 
     static let countries = ["jo", "sa", "ae", "kw", "qa", "bh", "om", "ps", "eg", "other"]
 
+    /// الأشياء الناقصة بالطلب (بتطلع للمستخدم لما يضغط إرسال)
+    private var missing: [String] {
+        var m: [String] = []
+        if photoData == nil { m.append(L("community_missing_photo")) }
+        if name.trimmingCharacters(in: .whitespaces).count < 3 { m.append(L("community_missing_name")) }
+        if country.isEmpty { m.append(L("community_missing_country")) }
+        if focus.trimmingCharacters(in: .whitespaces).isEmpty { m.append(L("community_missing_focus")) }
+        if bio.trimmingCharacters(in: .whitespacesAndNewlines).count < 10 { m.append(L("community_missing_bio")) }
+        if certificate == nil { m.append(L("community_missing_cert")) }
+        if license == nil { m.append(L("community_missing_license")) }
+        if !agreed { m.append(L("community_missing_agree")) }
+        return m
+    }
+    @State private var showMissing = false
+    @State private var scrollProxy: ScrollViewProxy?
+
     private var canSend: Bool {
         photoData != nil && name.trimmingCharacters(in: .whitespaces).count >= 3 && !country.isEmpty &&
         !focus.trimmingCharacters(in: .whitespaces).isEmpty && bio.trimmingCharacters(in: .whitespacesAndNewlines).count >= 10 &&
@@ -60,6 +76,7 @@ struct ExpertApplyView: View {
             }
             .padding(.horizontal, 8).padding(.top, 8)
 
+            ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     Text(L("community_apply_title")).font(.custom("Tajawal-ExtraBold", size: 24)).foregroundColor(CommunityColors.text)
@@ -149,14 +166,36 @@ struct ExpertApplyView: View {
                     }
                     .buttonStyle(.plain)
 
+                    if showMissing && !missing.isEmpty {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(L("community_missing_title")).font(.custom("Tajawal-Bold", size: 14))
+                                .foregroundColor(Color(red: 251/255, green: 207/255, blue: 232/255))
+                            ForEach(missing, id: \.self) { item in
+                                HStack(alignment: .top, spacing: 6) {
+                                    Image(systemName: "exclamationmark.circle.fill").foregroundColor(AuthColors.primaryPink)
+                                    Text(item).font(.custom("Tajawal-Regular", size: 13)).foregroundColor(CommunityColors.text)
+                                }
+                            }
+                        }
+                        .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color(red: 46/255, green: 21/255, blue: 32/255)).cornerRadius(12)
+                        .id("missing")
+                    }
                     if let error {
                         Text(error).font(.custom("Tajawal-Regular", size: 13)).foregroundColor(AuthColors.primaryPink)
                     }
                 }
                 .padding(20)
             }
+            .onAppear { scrollProxy = proxy }
+            }
 
-            CommunityGradientButton(title: L("community_apply_send"), loading: busy, disabled: !canSend, action: send)
+            CommunityGradientButton(title: L("community_apply_send"), loading: busy, disabled: false) {
+                if canSend { send() } else {
+                    showMissing = true
+                    withAnimation { scrollProxy?.scrollTo("missing", anchor: .center) }
+                }
+            }
                 .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 20)
         }
     }

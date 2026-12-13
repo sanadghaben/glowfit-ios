@@ -166,8 +166,18 @@ enum CommunityAPI {
 
     private static let feedSelect = "id,author_id,kind,title,body,image_url,video_url,likes_count,saves_count,created_at,author_name,author_type,author_avatar,liked,saved,following"
 
-    static func fetchFeed(filter: CommunityFilter, completion: @escaping (Result<[CommunityPost], String>) -> Void) {
-        var q = "community_feed?select=\(feedSelect)&order=created_at.desc&limit=60"
+    static let feedPageSize = 20
+
+    /// صفحة من الفيد (20 منشور). للصفحة الجاية منبعث آخر منشور ظاهر (keyset paging، نفس أندرويد)
+    static func fetchFeed(filter: CommunityFilter, after last: CommunityPost? = nil,
+                          completion: @escaping (Result<[CommunityPost], String>) -> Void) {
+        var q = "community_feed?select=\(feedSelect)&order=created_at.desc,id.desc&limit=\(feedPageSize)"
+        if let last {
+            var allowed = CharacterSet.alphanumerics
+            allowed.insert(charactersIn: "-._:")
+            let t = last.createdAt.addingPercentEncoding(withAllowedCharacters: allowed) ?? last.createdAt
+            q += "&or=(created_at.lt.\(t),and(created_at.eq.\(t),id.lt.\(last.id)))"
+        }
         switch filter {
         case .all: break
         case .following: q += "&following=eq.true"

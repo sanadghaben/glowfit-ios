@@ -18,6 +18,10 @@ final class CommunityStore: ObservableObject {
     @Published var error: String?
     /// للمختص: كم منشور انقبل من أول 3 (بتحدد إذا المنشور الجديد بيروح للمراجعة)
     @Published var approvedCount = communityReviewQuota
+    @Published var loadingMore = false
+    private(set) var hasMore = true
+    /// رقم آخر طلب، عشان رد قديم (فلتر سابق) ما يخرب الصفحة الحالية
+    private var feedRequest = 0
 
     func load() {
         loading = true
@@ -28,13 +32,34 @@ final class CommunityStore: ObservableObject {
                 CommunityAPI.fetchMyPosts { _, count in self?.approvedCount = count }
             }
         }
+        feedRequest += 1
+        let req = feedRequest
+        loadingMore = false
         CommunityAPI.fetchFeed(filter: filter) { [weak self] result in
-            guard let self else { return }
+            guard let self, req == self.feedRequest else { return }
             self.loading = false
             switch result {
-            case .success(let p): self.posts = p
+            case .success(let p):
+                self.posts = p
+                self.hasMore = p.count == CommunityAPI.feedPageSize
             case .failure(let e): self.error = e
             }
+        }
+    }
+
+    /// الصفحة الجاية: بتنادى لما المستخدم يوصل قريب (3 منشورات) من آخر الفيد
+    func loadMoreIfNeeded(current post: CommunityPost) {
+        guard hasMore, !loading, !loadingMore, let last = posts.last,
+              let i = posts.firstIndex(where: { $0.id == post.id }), i >= posts.count - 3 else { return }
+        loadingMore = true
+        let req = feedRequest
+        CommunityAPI.fetchFeed(filter: filter, after: last) { [weak self] result in
+            guard let self, req == self.feedRequest else { return }
+            self.loadingMore = false
+            guard case .success(let page) = result else { return }
+            let seen = Set(self.posts.map(\.id))
+            self.posts += page.filter { !seen.contains($0.id) }
+            self.hasMore = page.count == CommunityAPI.feedPageSize
         }
     }
 
@@ -98,6 +123,10 @@ struct CommunityView: View {
                                 CommunityPostCard(post: post,
                                                   openPost: { openPost = post },
                                                   openAuthor: { openExpert = ExpertRef(id: post.authorId) })
+                                    .onAppear { store.loadMoreIfNeeded(current: post) }
+                            }
+                            if store.loadingMore {
+                                ProgressView().tint(CommunityColors.pinkText).padding(.vertical, 12)
                             }
                             Color.clear.frame(height: 110)
                         }

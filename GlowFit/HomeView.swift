@@ -488,8 +488,8 @@ struct DailyRoutineView: View {
                         RoutineItemView(
                             icon: step.icon ?? "✨",
                             iconBgColor: AuthColors.primaryPurple.opacity(0.15),
-                            title: step.title ?? L("routine_step_default_name"),
-                            time: step.products?.name ?? (step.custom_note ?? ""),
+                            title: step.displayTitle ?? L("routine_step_default_name"),
+                            time: step.products?.name ?? (step.displayNote ?? ""),
                             isCompleted: completedIds.contains(step.id)
                         )
                         .onTapGesture { toggle(step.id) }

@@ -1355,6 +1355,10 @@ enum GlowFitAPI {
         let step_order: Int?
         let reminder_time: String?
         let products: RoutineProduct?
+
+        /// العنوان والملاحظة بلغة التطبيق الحالية (لو كانت من قالب الروتين)
+        var displayTitle: String? { RoutineTemplateText.localized(title) }
+        var displayNote: String? { RoutineTemplateText.localized(custom_note) }
     }
 
     struct RoutineData: Decodable, Identifiable {

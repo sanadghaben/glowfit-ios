@@ -434,7 +434,7 @@ struct RoutineStepCard: View {
         if let product = step.products, let name = product.name {
             return product.brand != nil ? "\(product.brand!) — \(name)" : name
         }
-        return step.custom_note ?? ""
+        return step.displayNote ?? ""
     }
 
     var body: some View {
@@ -448,7 +448,7 @@ struct RoutineStepCard: View {
                 }
 
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(step.title ?? L("routine_step_default_name"))
+                    Text(step.displayTitle ?? L("routine_step_default_name"))
                         .font(.custom("Tajawal-Bold", size: 15))
                         .foregroundColor(done ? Color.white.opacity(0.5) : .white)
                         .strikethrough(done, color: Color.white.opacity(0.3))
@@ -663,7 +663,7 @@ struct ReminderTimeSheet: View {
     }
 
     var body: some View {
-        AccountSheet(title: String(format: L("routine_reminder_title"), step.title ?? L("routine_step_default_name"))) {
+        AccountSheet(title: String(format: L("routine_reminder_title"), step.displayTitle ?? L("routine_step_default_name"))) {
             Toggle(isOn: $enabled) {
                 Text(L("routine_enable_step_reminder")).font(.custom("Tajawal-Medium", size: 14)).foregroundColor(.white)
             }

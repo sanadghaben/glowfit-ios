@@ -57,7 +57,7 @@ enum RoutineReminders {
         for step in steps {
             if let time = step.reminder_time, !time.isEmpty {
                 let isMorning = morningRoutineIds.contains(step.routine_id)
-                schedule(stepId: step.id, title: step.title ?? L("reminder_step_default"), time: time, isMorning: isMorning)
+                schedule(stepId: step.id, title: step.displayTitle ?? L("reminder_step_default"), time: time, isMorning: isMorning)
             }
         }
     }

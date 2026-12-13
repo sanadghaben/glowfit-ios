@@ -70,3 +70,31 @@ enum DataLabels {
         return raw
     }
 }
+
+/// نصوص قوالب الروتين بتنحفظ بالداتابيز باللغة اللي كانت شغالة وقت إنشاء الروتين.
+/// هون منرجّع أي نص بيطابق قالب (عربي أو إنجليزي) للغة الحالية، والنص اللي كتبه المستخدم بضل زي ما هو.
+enum RoutineTemplateText {
+    private static let keys = [
+        "routine_tpl_cleanse_title", "routine_tpl_cleanse_note_morning", "routine_tpl_cleanse_note_evening",
+        "routine_tpl_treatment_title", "routine_tpl_treatment_note",
+        "routine_tpl_moisturize_title", "routine_tpl_moisturize_note",
+        "routine_tpl_moisturize_night_title", "routine_tpl_moisturize_night_note",
+        "routine_tpl_sunscreen_title", "routine_tpl_sunscreen_note",
+        "routine_morning_name", "routine_evening_name",
+    ]
+
+    private static let lookup: [String: String] = {
+        var m: [String: String] = [:]
+        for k in keys {
+            if let a = AppStrings.ar[k] { m[a.trimmingCharacters(in: .whitespacesAndNewlines)] = k }
+            if let e = AppStrings.en[k] { m[e.trimmingCharacters(in: .whitespacesAndNewlines)] = k }
+        }
+        return m
+    }()
+
+    static func localized(_ text: String?) -> String? {
+        guard let text else { return nil }
+        guard let key = lookup[text.trimmingCharacters(in: .whitespacesAndNewlines)] else { return text }
+        return L(key)
+    }
+}

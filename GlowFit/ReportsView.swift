@@ -662,9 +662,9 @@ struct ReportDetailSheet: View {
             // مؤشرات وصفية (مش نسب) — العمر، المسام، التصبغات، الحساسية
             let descriptiveRows: [(String, String)] = [
                 report.age.map { ("🎂 \(L("metric_approx_age"))", String(format: L("age_years_format"), $0)) },
-                report.poresCondition.map { ("🕳 \(L("metric_pores"))", $0) },
-                report.pigmentation.map { ("🟤 \(L("metric_pigmentation"))", $0) },
-                report.sensitivity.map { ("✨ \(L("metric_sensitivity"))", $0) }
+                DataLabels.scanValue(report.poresCondition).map { ("🕳 \(L("metric_pores"))", $0) },
+                DataLabels.scanValue(report.pigmentation).map { ("🟤 \(L("metric_pigmentation"))", $0) },
+                DataLabels.scanValue(report.sensitivity).map { ("✨ \(L("metric_sensitivity"))", $0) }
             ].compactMap { $0 }
 
             if !descriptiveRows.isEmpty {

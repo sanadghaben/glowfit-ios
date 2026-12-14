@@ -651,7 +651,7 @@ enum GlowFitAPI {
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.timeoutInterval = 60
-        request.httpBody = try? JSONSerialization.data(withJSONObject: ["image_base64": imageBase64])
+        request.httpBody = try? JSONSerialization.data(withJSONObject: ["image_base64": imageBase64, "lang": AppLanguage.isArabic ? "ar" : "en"])
 
         // نطلب وقت إضافي من نظام iOS عشان الفحص يكمل حتى لو المستخدمة طلعت
         // من التطبيق (زر الرئيسية، أو بدّلت لتطبيق تاني) أثناء انتظار النتيجة

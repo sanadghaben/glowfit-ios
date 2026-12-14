@@ -529,10 +529,10 @@ struct SkinScanResultView: View {
 
                     VStack(spacing: 14) {
                         metricRow("💧 \(L("metric_moisture"))", result.moisture_level != nil ? "\(result.moisture_level!)%" : nil)
-                        metricRow("🕳 \(L("metric_pores"))", result.pores_condition)
+                        metricRow("🕳 \(L("metric_pores"))", DataLabels.scanValue(result.pores_condition))
                         metricRow("👁 \(L("metric_dark_circles"))", result.dark_circles_percentage != nil ? "\(result.dark_circles_percentage!)%" : nil)
-                        metricRow("🟤 \(L("metric_pigmentation"))", result.pigmentation)
-                        metricRow("✨ \(L("metric_sensitivity"))", result.sensitivity)
+                        metricRow("🟤 \(L("metric_pigmentation"))", DataLabels.scanValue(result.pigmentation))
+                        metricRow("✨ \(L("metric_sensitivity"))", DataLabels.scanValue(result.sensitivity))
                         metricRow("🔴 \(L("metric_acne_percent"))", result.acne_percentage != nil ? "\(result.acne_percentage!)%" : nil)
                         metricRow("〰️ \(L("metric_fine_lines"))", result.fine_lines_percentage != nil ? "\(result.fine_lines_percentage!)%" : nil)
                     }

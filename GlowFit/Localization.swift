@@ -69,6 +69,25 @@ enum DataLabels {
         if v.contains("حساس") || v.contains("sensitive") { return L("skin_type_sensitive") }
         return raw
     }
+
+    /// قيم الفحص الثابتة (المسام، الحساسية، التصبغات) بتيجي من السيرفر بالعربي أو الإنجليزي.
+    /// منعرضها بلغة التطبيق؛ أي وصف حر بضل زي ما هو.
+    static func scanValue(_ raw: String?) -> String? {
+        guard let raw else { return nil }
+        let v = raw.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: ".،")))
+        let key: String?
+        switch v.lowercased() {
+        case "غير ظاهرة", "غير ظاهر", "not visible", "minimal": key = "scan_value_not_visible"
+        case "متوسطة", "متوسط", "medium", "moderate": key = "scan_value_medium"
+        case "واسعة", "large", "enlarged": key = "scan_value_large"
+        case "مرتفعة", "عالية", "high": key = "scan_value_high"
+        case "خفيفة", "منخفضة", "mild", "low": key = "scan_value_mild"
+        case "لا توجد", "لا يوجد", "none": key = "scan_value_none"
+        case "لا توجد تصبغات بارزة", "لا توجد تصبغات", "no noticeable pigmentation", "no pigmentation": key = "scan_value_no_pigmentation"
+        default: key = v.hasPrefix("لا توجد تصبغ") ? "scan_value_no_pigmentation" : nil
+        }
+        return key.map { L($0) } ?? raw
+    }
 }
 
 /// نصوص قوالب الروتين بتنحفظ بالداتابيز باللغة اللي كانت شغالة وقت إنشاء الروتين.

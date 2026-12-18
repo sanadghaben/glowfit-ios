@@ -2,7 +2,7 @@ import SwiftUI
 
 // MARK: - Reports View
 struct ReportsView: View {
-    @State private var selectedPeriod: ReportPeriod = .weekly
+    @Environment(\.dismiss) private var dismiss
     @State private var showShare      = false
     @State private var showFilter     = false
     @State private var showBeforeAfter = false
@@ -36,11 +36,12 @@ struct ReportsView: View {
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 24) {
                         ReportsHeaderView(showShare: $showShare, showFilter: $showFilter)
-                        PeriodSelectorView(selected: $selectedPeriod)
-                        SkinScoreRingCard(latest: scans[0], showBeforeAfter: $showBeforeAfter)
+                        // أزرار أسبوعي/شهري/سنوي انشالت لأنها ما كانت بتغيّر إشي
+                        SkinScoreRingCard(latest: scans[0], previousScore: scans.count > 1 ? scans[1].skin_health_score : nil,
+                                          showBeforeAfter: $showBeforeAfter)
+                        AIRecommendationCard(latest: scans[0], openRoutine: openRoutine)
                         ReportsMetricsGrid(latest: scans[0], visibleMetrics: selectedMetrics)
                         WeeklyProgressChart(scans: filteredScans)
-                        AIRecommendationCard(latest: scans[0])
                         ReportHistorySection(scans: filteredScans, selectedReport: $selectedReport)
                         Color.clear.frame(height: 100)
                     }
@@ -60,6 +61,12 @@ struct ReportsView: View {
             }
         }
         .onAppear(perform: loadHistory)
+    }
+
+    /// التقارير مفتوحة فوق التطبيق: منسكّرها ومنروح لتبويب الروتين
+    private func openRoutine() {
+        dismiss()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { NotificationRouter.shared.pendingTab = .routine }
     }
 
     private func loadHistory() {
@@ -183,8 +190,10 @@ struct PeriodSelectorView: View {
 struct SkinScoreRingCard: View {
     @State private var ringProgress: CGFloat = 0
     let latest: GlowFitAPI.ScanHistoryItem
+    var previousScore: Int? = nil
     @Binding var showBeforeAfter: Bool
     var score: Int { latest.skin_health_score ?? 0 }
+    var hasScore: Bool { latest.skin_health_score != nil }
 
     private var lastScanLabel: String {
         L("report_last_scan_prefix") + GlowFitAPI.humanRelativeDate(latest.created_at)
@@ -201,14 +210,27 @@ struct SkinScoreRingCard: View {
                                 style: StrokeStyle(lineWidth: 12, lineCap: .round))
                         .frame(width: 160, height: 160).rotationEffect(.degrees(-90))
                         .animation(.easeOut(duration: 1.5).delay(0.3), value: ringProgress)
-                    Text("\(score)").font(.system(size: 42, weight: .black))
-                        .foregroundStyle(LinearGradient(colors: [AuthColors.primaryPurple, AuthColors.primaryPink], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    VStack(spacing: 0) {
+                        Text(hasScore ? "\(score)" : "—").font(.system(size: 42, weight: .black))
+                            .foregroundStyle(LinearGradient(colors: [AuthColors.primaryPurple, AuthColors.primaryPink], startPoint: .topLeading, endPoint: .bottomTrailing))
+                        if hasScore {
+                            Text(L("score_of_100_short")).font(.custom("Tajawal-Medium", size: 12)).foregroundColor(.white.opacity(0.6))
+                        }
+                    }
+                }
+                if hasScore, let prev = previousScore, prev != score {
+                    let d = score - prev
+                    Text(d > 0 ? String(format: L("report_vs_last_up"), d) : String(format: L("report_vs_last_down"), d))
+                        .font(.custom("Tajawal-Bold", size: 13))
+                        .foregroundColor(d > 0 ? Color(red: 0.29, green: 0.77, blue: 0.50) : Color(red: 0.97, green: 0.44, blue: 0.44))
                 }
                 VStack(spacing: 8) {
-                    Text(scoreLabel(for: score)).font(.custom("Tajawal-Bold", size: 18)).foregroundColor(.white)
+                    if hasScore {
+                        Text(scoreLabel(for: score)).font(.custom("Tajawal-Bold", size: 18)).foregroundColor(.white)
+                    }
                     if let summary = latest.summary_text {
                         Text(summary)
-                            .font(.custom("Tajawal-Regular", size: 13)).foregroundColor(Color.white.opacity(0.5))
+                            .font(.custom("Tajawal-Regular", size: 13)).foregroundColor(Color.white.opacity(0.7))
                             .multilineTextAlignment(.center).padding(.horizontal, 10)
                     }
                 }
@@ -219,15 +241,15 @@ struct SkinScoreRingCard: View {
                         Text(L("report_before_after")).font(.custom("Tajawal-Bold", size: 13))
                     }
                     .foregroundColor(.white)
-                    .padding(.horizontal, 18).padding(.vertical, 9)
+                    .padding(.horizontal, 18).frame(minHeight: 44)
                     .background(LinearGradient(colors: [AuthColors.primaryPurple.opacity(0.6), AuthColors.primaryPink.opacity(0.6)], startPoint: .leading, endPoint: .trailing))
-                    .cornerRadius(20)
+                    .cornerRadius(22)
                 }
             }
             .frame(maxWidth: .infinity).padding(30)
 
             Text(lastScanLabel)
-                .font(.custom("Tajawal-Regular", size: 11)).foregroundColor(Color.white.opacity(0.4))
+                .font(.custom("Tajawal-Regular", size: 12)).foregroundColor(Color.white.opacity(0.65))
                 .padding(.horizontal, 10).padding(.vertical, 4)
                 .background(Color.black.opacity(0.3)).cornerRadius(8).padding(16)
         }
@@ -254,6 +276,10 @@ struct SkinMetric: Identifiable {
     let name: String
     let value: Int
     let color: Color
+    var higherIsBetter = false
+
+    /// الترطيب: 50 وفوق جيد. الباقي (حب الشباب، الهالات، الخطوط): 30 وتحت جيد
+    var isGood: Bool { higherIsBetter ? value >= 50 : value <= 30 }
 }
 
 struct ReportsMetricsGrid: View {
@@ -261,7 +287,7 @@ struct ReportsMetricsGrid: View {
     let visibleMetrics: Set<String>
     var metrics: [SkinMetric] {
         var list: [SkinMetric] = []
-        if visibleMetrics.contains("moisture"), let v = latest.moisture_level { list.append(SkinMetric(icon: "💧", name: L("metric_moisture"), value: v, color: Color(red: 0.29, green: 0.77, blue: 0.50))) }
+        if visibleMetrics.contains("moisture"), let v = latest.moisture_level { list.append(SkinMetric(icon: "💧", name: L("metric_moisture"), value: v, color: Color(red: 0.29, green: 0.77, blue: 0.50), higherIsBetter: true)) }
         if visibleMetrics.contains("acne"), let v = latest.acne_percentage { list.append(SkinMetric(icon: "🔴", name: L("metric_acne"), value: v, color: Color(red: 0.97, green: 0.44, blue: 0.44))) }
         if visibleMetrics.contains("darkCircles"), let v = latest.dark_circles_percentage { list.append(SkinMetric(icon: "👁", name: L("metric_dark_circles"), value: v, color: Color(red: 0.98, green: 0.75, blue: 0.14))) }
         if visibleMetrics.contains("fineLines"), let v = latest.fine_lines_percentage { list.append(SkinMetric(icon: "〰️", name: L("metric_fine_lines"), value: v, color: Color(red: 0.38, green: 0.65, blue: 0.98))) }
@@ -300,8 +326,17 @@ struct MetricCard: View {
                     .foregroundColor(metric.color)
             }
             Text(metric.name)
-                .font(.custom("Tajawal-Regular", size: 12))
-                .foregroundColor(Color.white.opacity(0.5))
+                .font(.custom("Tajawal-Medium", size: 13))
+                .foregroundColor(Color.white.opacity(0.8))
+            HStack(spacing: 6) {
+                Text(metric.isGood ? L("metric_status_good") : L("metric_status_watch"))
+                    .font(.custom("Tajawal-Bold", size: 12))
+                    .foregroundColor(metric.isGood ? Color(red: 0.29, green: 0.77, blue: 0.50) : Color(red: 0.98, green: 0.75, blue: 0.14))
+                Text("· " + (metric.higherIsBetter ? L("metric_higher_better") : L("metric_lower_better")))
+                    .font(.custom("Tajawal-Regular", size: 12))
+                    .foregroundColor(Color.white.opacity(0.6))
+                    .lineLimit(1).minimumScaleFactor(0.8)
+            }
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
                     RoundedRectangle(cornerRadius: 4).fill(Color.white.opacity(0.08)).frame(height: 4)
@@ -331,13 +366,21 @@ struct WeeklyProgressChart: View {
         return ordered.enumerated().map { index, scan in
             let isLast = index == ordered.count - 1
             return ChartData(
-                label: isLast ? L("chart_now") : String(format: L("chart_scan_n"), index + 1),
+                label: isLast ? L("chart_now") : Self.shortDate(scan.created_at) ?? String(format: L("chart_scan_n"), index + 1),
                 value: scan.skin_health_score ?? 0,
                 isActive: isLast
             )
         }
     }
     @State private var animated = false
+
+    static func shortDate(_ raw: String) -> String? {
+        guard let d = GlowFitAPI.parseSupabaseDate(raw) else { return nil }
+        let f = DateFormatter()
+        f.locale = AppLanguage.locale
+        f.setLocalizedDateFormatFromTemplate("d MMM")
+        return f.string(from: d)
+    }
 
     var body: some View {
         if data.count >= 2 {
@@ -391,7 +434,8 @@ struct SingleChartBar: View {
                     .shadow(color: isActive ? AuthColors.primaryPink.opacity(0.3) : .clear, radius: 8)
                     .animation(.easeOut(duration: 1.0), value: animated)
             }
-            Text(label).font(.system(size: 11)).foregroundColor(Color.white.opacity(0.4))
+            Text(label).font(.system(size: 12)).foregroundColor(Color.white.opacity(0.65))
+                .lineLimit(1).minimumScaleFactor(0.7)
         }
         .frame(maxWidth: .infinity)
     }
@@ -400,6 +444,7 @@ struct SingleChartBar: View {
 // MARK: - AI Recommendation
 struct AIRecommendationCard: View {
     let latest: GlowFitAPI.ScanHistoryItem
+    var openRoutine: (() -> Void)? = nil
     var body: some View {
         if let tip = (latest.recommendations?.first) ?? latest.summary_text {
             VStack(alignment: .leading, spacing: 16) {
@@ -420,17 +465,22 @@ struct AIRecommendationCard: View {
                             .font(.custom("Tajawal-Regular", size: 13))
                             .foregroundColor(Color.white.opacity(0.8))
                             .lineSpacing(4)
+                        if let openRoutine {
+                            Button(action: openRoutine) {
+                                HStack(spacing: 4) {
+                                    Text(L("report_open_routine")).font(.custom("Tajawal-Bold", size: 13))
+                                    Image(systemName: AppLanguage.isArabic ? "chevron.left" : "chevron.right").font(.system(size: 11, weight: .bold))
+                                }
+                                .foregroundColor(AuthColors.lilac)
+                                .frame(minHeight: 44)
+                            }
+                        }
                     }
                 }
                 .padding(16)
                 .background(LinearGradient(colors: [Color.blue.opacity(0.1), AuthColors.primaryPurple.opacity(0.1)], startPoint: .leading, endPoint: .trailing))
                 .cornerRadius(16)
-                .overlay(
-                    HStack {
-                        RoundedRectangle(cornerRadius: 4).fill(AuthColors.primaryPurple).frame(width: 4)
-                        Spacer()
-                    }, alignment: .leading
-                )
+                .overlay(RoundedRectangle(cornerRadius: 16).stroke(AuthColors.primaryPurple.opacity(0.25), lineWidth: 1))
             }
         }
     }

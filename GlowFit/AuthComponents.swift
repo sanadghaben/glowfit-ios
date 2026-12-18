@@ -9,7 +9,14 @@ struct AuthColors {
     static let cardBorder = Color.white.opacity(0.06)
     static let inputBackground = Color.white.opacity(0.04)
     static let inputBorder = Color.white.opacity(0.08)
-    static let textSecondary = Color.white.opacity(0.5)
+    /// ألوان موحّدة مع الأندرويد (التصميم النهائي): النص الثانوي ما بنزل عن 55%
+    static let textSecondary = Color.white.opacity(0.65)
+    static let textMuted = Color.white.opacity(0.55)
+    /// النص البنفسجي الصغير (روابط، أرقام صغيرة) بلون lilac الفاتح عشان يكون مقروء
+    static let lilac = Color(red: 196/255, green: 167/255, blue: 245/255)   // #C4A7F5
+    static let success = Color(red: 74/255, green: 222/255, blue: 128/255)  // #4ADE80
+    static let warning = Color(red: 250/255, green: 191/255, blue: 36/255)  // #FABF24
+    static let danger = Color(red: 248/255, green: 113/255, blue: 113/255)  // #F87171
 }
 
 // MARK: - Auth Background

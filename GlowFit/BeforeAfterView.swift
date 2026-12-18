@@ -31,6 +31,10 @@ struct BeforeAfterView: View {
                 }
                 .frame(maxWidth: .infinity).padding(.vertical, 30)
             } else {
+                if let b = beforeScan?.skin_health_score, let a = afterScan?.skin_health_score {
+                    scoreSummary(before: b, after: a)
+                }
+
                 // Scan picker (اختيار الفحص "القديم" للمقارنة)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
@@ -38,11 +42,11 @@ struct BeforeAfterView: View {
                             Button(action: { withAnimation { selectedIndex = i } }) {
                                 Text(i == scans.count - 1 ? L("before_after_first_scan") : GlowFitAPI.humanRelativeDate(scans[i].created_at))
                                     .font(.custom("Tajawal-Medium", size: 13))
-                                    .foregroundColor(selectedIndex == i ? .white : Color.white.opacity(0.4))
-                                    .padding(.horizontal, 14).padding(.vertical, 8)
+                                    .foregroundColor(selectedIndex == i ? .white : Color.white.opacity(0.7))
+                                    .padding(.horizontal, 14).frame(minHeight: 44)
                                     .background(selectedIndex == i
                                         ? LinearGradient(colors: [AuthColors.primaryPurple, AuthColors.primaryPink], startPoint: .leading, endPoint: .trailing)
-                                        : LinearGradient(colors: [Color.white.opacity(0.06)], startPoint: .leading, endPoint: .trailing))
+                                        : LinearGradient(colors: [Color.white.opacity(0.08)], startPoint: .leading, endPoint: .trailing))
                                     .cornerRadius(10)
                             }
                         }
@@ -77,7 +81,7 @@ struct BeforeAfterView: View {
                                 Spacer()
                                 HStack {
                                     Spacer()
-                                    Text("\(beforeScan?.skin_health_score ?? 0) / 100")
+                                    Text(beforeScan?.skin_health_score.map { String(format: L("score_out_of_100"), $0) } ?? "—")
                                         .font(.custom("Tajawal-Bold", size: 16))
                                         .foregroundColor(Color(red: 0.97, green: 0.44, blue: 0.44))
                                         .padding(.horizontal, 12).padding(.vertical, 6)
@@ -113,7 +117,7 @@ struct BeforeAfterView: View {
                                 }
                                 Spacer()
                                 HStack {
-                                    Text("\(afterScan?.skin_health_score ?? 0) / 100")
+                                    Text(afterScan?.skin_health_score.map { String(format: L("score_out_of_100"), $0) } ?? "—")
                                         .font(.custom("Tajawal-Bold", size: 16))
                                         .foregroundColor(Color(red: 0.29, green: 0.77, blue: 0.50))
                                         .padding(.horizontal, 12).padding(.vertical, 6)
@@ -130,7 +134,7 @@ struct BeforeAfterView: View {
                         Rectangle().fill(.white).frame(width: 2, height: h)
                             .offset(x: w * sliderOffset - w / 2)
                         ZStack {
-                            Circle().fill(.white).frame(width: 36, height: 36)
+                            Circle().fill(.white).frame(width: 48, height: 48)
                                 .shadow(color: .black.opacity(0.3), radius: 6)
                             HStack(spacing: 3) {
                                 Image(systemName: "chevron.left").font(.system(size: 11, weight: .bold)).foregroundColor(AuthColors.primaryPurple)
@@ -150,11 +154,12 @@ struct BeforeAfterView: View {
                     .cornerRadius(20)
                     .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.white.opacity(0.1), lineWidth: 1))
                 }
-                .frame(height: UIScreen.main.bounds.width * 0.85)
-                .padding(.horizontal, -4)
+                // الإطار لازم يكون بنفس طول الصورة (العرض × 1.2)، وإلا الصورة بتطلع برا وبتغطي اللي تحتها
+                .aspectRatio(1 / 1.2, contentMode: .fit)
+                .clipShape(RoundedRectangle(cornerRadius: 20))
 
                 Text(L("before_after_drag_hint"))
-                    .font(.custom("Tajawal-Regular", size: 12)).foregroundColor(Color.white.opacity(0.4))
+                    .font(.custom("Tajawal-Regular", size: 12)).foregroundColor(Color.white.opacity(0.6))
                     .frame(maxWidth: .infinity).multilineTextAlignment(.center)
 
                 // Metrics comparison (بيانات حقيقية)
@@ -168,6 +173,22 @@ struct BeforeAfterView: View {
         }
         .onAppear { loadImages() }
         .onChange(of: selectedIndex) { _ in loadImages() }
+    }
+
+    private func scoreSummary(before: Int, after: Int) -> some View {
+        let d = after - before
+        let color: Color = d > 0 ? Color(red: 0.29, green: 0.77, blue: 0.50) : d < 0 ? Color(red: 0.97, green: 0.44, blue: 0.44) : .white.opacity(0.7)
+        let text = d > 0 ? String(format: L("before_after_summary_up"), d)
+                 : d < 0 ? String(format: L("before_after_summary_down"), -d) : L("before_after_summary_same")
+        return HStack(spacing: 10) {
+            Text("\(before)").font(.custom("Tajawal-Bold", size: 22)).foregroundColor(.white.opacity(0.7))
+            Image(systemName: AppLanguage.isArabic ? "arrow.left" : "arrow.right").foregroundColor(.white.opacity(0.6))
+            Text("\(after)").font(.custom("Tajawal-Bold", size: 22)).foregroundColor(.white)
+            Spacer()
+            Text(text).font(.custom("Tajawal-Bold", size: 13)).foregroundColor(color)
+                .padding(.horizontal, 10).padding(.vertical, 6).background(color.opacity(0.12)).cornerRadius(8)
+        }
+        .padding(14).background(Color.white.opacity(0.04)).cornerRadius(14)
     }
 
     @ViewBuilder

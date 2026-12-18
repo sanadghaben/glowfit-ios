@@ -5,6 +5,14 @@ import Foundation
 enum AppStrings {
 
     static let ar: [String: String] = [
+        "score_of_100_short": "من 100",
+        "report_vs_last_up": "+%d عن الفحص الماضي",
+        "report_vs_last_down": "%d عن الفحص الماضي",
+        "report_open_routine": "شوفي روتينك",
+        "metric_status_good": "جيد",
+        "metric_status_watch": "انتبهي",
+        "metric_higher_better": "الأعلى أحسن",
+        "metric_lower_better": "الأقل أحسن",
         // MARK: - Splash
         "splash_tagline": "جمالكِ الذكي يبدأ هنا ✨",
         "splash_loading": "جاري التحميل...",
@@ -322,8 +330,8 @@ enum AppStrings {
         "before_after_after": "بعد",
         "before_after_drag_hint": "اسحبي المقبض يميناً أو يساراً للمقارنة",
         "before_after_metrics_compare": "مقارنة المقاييس",
-        "before_after_improved": "تحسّن %d%%",
-        "before_after_increased": "زاد %d%%",
+        "before_after_improved": "تحسّن %d نقطة",
+        "before_after_increased": "صار أسوأ %d نقطة",
         "before_after_no_change": "بدون تغيير",
         "before_after_before_percent": "قبل: %d%%",
         "before_after_after_percent": "بعد: %d%%",
@@ -512,6 +520,10 @@ enum AppStrings {
         "notif_pref_products_sub": "تحديثات المتجر",
         "account_version_format": "الإصدار %@",
         "before_after_first_scan": "أول فحص",
+        "before_after_summary_up": "تحسّنت +%d نقطة",
+        "before_after_summary_down": "نزلت %d نقطة",
+        "before_after_summary_same": "نفس النتيجة",
+        "score_out_of_100": "%d من 100",
         "contact_topic_general": "استفسار عام",
         "contact_topic_technical": "مشكلة تقنية",
         "contact_topic_refund": "طلب استرداد",
@@ -638,6 +650,14 @@ enum AppStrings {
     ]
 
     static let en: [String: String] = [
+        "score_of_100_short": "out of 100",
+        "report_vs_last_up": "+%d since last scan",
+        "report_vs_last_down": "%d since last scan",
+        "report_open_routine": "See your routine",
+        "metric_status_good": "Good",
+        "metric_status_watch": "Watch",
+        "metric_higher_better": "Higher is better",
+        "metric_lower_better": "Lower is better",
         // MARK: - Splash
         "splash_tagline": "Your smart glow starts here ✨",
         "splash_loading": "Loading...",
@@ -955,8 +975,8 @@ enum AppStrings {
         "before_after_after": "After",
         "before_after_drag_hint": "Drag the handle left or right to compare",
         "before_after_metrics_compare": "Compare Metrics",
-        "before_after_improved": "Improved %d%%",
-        "before_after_increased": "Increased %d%%",
+        "before_after_improved": "Improved by %d points",
+        "before_after_increased": "Got worse by %d points",
         "before_after_no_change": "No change",
         "before_after_before_percent": "Before: %d%%",
         "before_after_after_percent": "After: %d%%",
@@ -1145,6 +1165,10 @@ enum AppStrings {
         "notif_pref_products_sub": "Store updates",
         "account_version_format": "Version %@",
         "before_after_first_scan": "First scan",
+        "before_after_summary_up": "Improved +%d points",
+        "before_after_summary_down": "Dropped %d points",
+        "before_after_summary_same": "Same score",
+        "score_out_of_100": "%d out of 100",
         "contact_topic_general": "General inquiry",
         "contact_topic_technical": "Technical issue",
         "contact_topic_refund": "Refund request",

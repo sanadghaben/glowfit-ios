@@ -5,6 +5,12 @@ import Foundation
 enum AppStrings {
 
     static let ar: [String: String] = [
+        "notif_section_today": "اليوم",
+        "notif_section_yesterday": "أمس",
+        "notif_section_earlier": "قبل هيك",
+        "notif_read_all": "قرأت الكل",
+        "notif_filter_community": "المجتمع",
+        "notif_kind_general": "عام",
         "login_with_apple": "كمّلي مع Apple",
         "login_with_google": "كمّلي مع Google",
         "login_or_email": "أو بالإيميل",
@@ -702,6 +708,12 @@ enum AppStrings {
     ]
 
     static let en: [String: String] = [
+        "notif_section_today": "Today",
+        "notif_section_yesterday": "Yesterday",
+        "notif_section_earlier": "Earlier",
+        "notif_read_all": "Mark all read",
+        "notif_filter_community": "Community",
+        "notif_kind_general": "General",
         "login_with_apple": "Continue with Apple",
         "login_with_google": "Continue with Google",
         "login_or_email": "or with email",

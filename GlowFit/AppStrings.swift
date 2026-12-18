@@ -5,6 +5,11 @@ import Foundation
 enum AppStrings {
 
     static let ar: [String: String] = [
+        "ingscan_unsure": "مش متأكدة",
+        "ingscan_unsure_note": "المكونات اللي معلّمة «مش متأكدة» بتنفحص عادي، بس تأكدي منها على العلبة.",
+        "ingscan_add_placeholder": "زيدي مكوّن ناقص",
+        "ingscan_add": "زيدي",
+        "ingscan_edit_name": "تعديل %@",
         "scan_error_tips": "• صوّري بمكان فيه ضو طبيعي\n• خلي وجهك كله جوا الإطار\n• شيلي النظارة وأي إشي مغطّي الوجه",
         "scan_try_again": "جرّبي مرة ثانية",
         "step_preset_moisturizer": "مرطب",
@@ -721,6 +726,11 @@ enum AppStrings {
     ]
 
     static let en: [String: String] = [
+        "ingscan_unsure": "Not sure",
+        "ingscan_unsure_note": "Ingredients marked “Not sure” are still analyzed; double-check them on the pack.",
+        "ingscan_add_placeholder": "Add a missing ingredient",
+        "ingscan_add": "Add",
+        "ingscan_edit_name": "Edit %@",
         "scan_error_tips": "• Use natural light\n• Keep your whole face inside the frame\n• Remove glasses or anything covering your face",
         "scan_try_again": "Try again",
         "step_preset_moisturizer": "Moisturizer",

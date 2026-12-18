@@ -138,7 +138,7 @@ struct StoreHeaderView: View {
                     .foregroundColor(.white)
                 Text(L("store_subtitle"))
                     .font(.custom("Tajawal-Regular", size: 13))
-                    .foregroundColor(Color.white.opacity(0.4))
+                    .foregroundColor(Color.white.opacity(0.6))
             }
             Spacer()
             Button(action: { showCart = true }) {
@@ -154,7 +154,7 @@ struct StoreHeaderView: View {
                     }
                     if cartCount > 0 {
                         Text("\(cartCount)")
-                            .font(.custom("Tajawal-Bold", size: 10))
+                            .font(.custom("Tajawal-Bold", size: 12))
                             .foregroundColor(.white)
                             .frame(minWidth: 16, minHeight: 16)
                             .background(AuthColors.primaryPink)
@@ -173,7 +173,7 @@ struct StoreSearchBar: View {
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: "magnifyingglass")
-                .foregroundColor(Color.white.opacity(0.3))
+                .foregroundColor(Color.white.opacity(0.6))
                 .font(.system(size: 15))
             TextField("", text: $text)
                 .foregroundColor(.white)
@@ -282,8 +282,8 @@ struct ProductCard: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(product.brand ?? "")
-                    .font(.custom("Tajawal-Regular", size: 11))
-                    .foregroundColor(Color.white.opacity(0.35))
+                    .font(.custom("Tajawal-Regular", size: 12))
+                    .foregroundColor(Color.white.opacity(0.6))
                 Text(product.name ?? "")
                     .font(.custom("Tajawal-Bold", size: 13))
                     .foregroundColor(.white)
@@ -294,7 +294,7 @@ struct ProductCard: View {
                 HStack(spacing: 3) {
                     Circle().fill(matchColor).frame(width: 5, height: 5)
                     Text(String(format: L("store_match_percent"), matchPercent))
-                        .font(.custom("Tajawal-Bold", size: 10))
+                        .font(.custom("Tajawal-Bold", size: 12))
                         .foregroundColor(matchColor)
                 }
                 Spacer()
@@ -352,7 +352,7 @@ struct ProductDetailSheet: View {
                 VStack(spacing: 6) {
                     Text(product.brand ?? "")
                         .font(.custom("Tajawal-Regular", size: 13))
-                        .foregroundColor(Color.white.opacity(0.4))
+                        .foregroundColor(Color.white.opacity(0.6))
                     Text(product.name ?? "")
                         .font(.custom("Tajawal-Bold", size: 20))
                         .foregroundColor(.white)

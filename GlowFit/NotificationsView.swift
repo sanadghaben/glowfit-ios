@@ -27,26 +27,43 @@ struct NotificationsView: View {
     @Environment(\.dismiss) var dismiss
     @State private var notifications: [GlowFitAPI.AppNotification] = []
     @State private var isLoading = true
-    @State private var showClearAlert = false
     @State private var selectedFilter = "all"
+    @State private var readTick = 0
 
-    let filters = ["all", "routine", "reports", "store"]
+    // المتجر مخفي، فانشال فلتره وانضاف المجتمع
+    let filters = ["all", "routine", "reports", "community"]
+
+    static func kind(_ n: GlowFitAPI.AppNotification) -> String {
+        if n.type == "routine" || n.route == "routine" { return "routine" }
+        if n.type == "scan" || n.route == "reports" { return "reports" }
+        if n.type == "community" || n.route == "community" || n.route == "support" { return "community" }
+        return "general"
+    }
 
     private func typeMatches(_ n: GlowFitAPI.AppNotification, _ filter: String) -> Bool {
-        switch filter {
-        case "routine": return n.type == "routine"
-        case "reports": return n.type == "scan"
-        case "store": return n.type == "order"
-        default: return true
+        filter == "all" || Self.kind(n) == filter
+    }
+
+    /// تقسيم حسب اليوم: اليوم / أمس / قبل هيك
+    struct DaySection { let title: String; let items: [GlowFitAPI.AppNotification] }
+    private var sections: [DaySection] {
+        _ = readTick
+        let cal = Calendar.current
+        var today: [GlowFitAPI.AppNotification] = [], yesterday: [GlowFitAPI.AppNotification] = [], older: [GlowFitAPI.AppNotification] = []
+        for n in filtered {
+            let d = GlowFitAPI.parseSupabaseDate(n.created_at) ?? .distantPast
+            if cal.isDateInToday(d) { today.append(n) } else if cal.isDateInYesterday(d) { yesterday.append(n) } else { older.append(n) }
         }
+        return [DaySection(title: L("notif_section_today"), items: today),
+                DaySection(title: L("notif_section_yesterday"), items: yesterday),
+                DaySection(title: L("notif_section_earlier"), items: older)]
+            .filter { !$0.items.isEmpty }
     }
 
     var filtered: [GlowFitAPI.AppNotification] {
         selectedFilter == "all" ? notifications : notifications.filter { typeMatches($0, selectedFilter) }
     }
-    var unread: [GlowFitAPI.AppNotification] { filtered.filter { !NotificationReadStore.isRead($0.id) } }
-    var read: [GlowFitAPI.AppNotification] { filtered.filter { NotificationReadStore.isRead($0.id) } }
-    var unreadCount: Int { unread.count }
+    var unreadCount: Int { _ = readTick; return filtered.filter { !NotificationReadStore.isRead($0.id) }.count }
 
     var body: some View {
         ZStack {
@@ -54,7 +71,11 @@ struct NotificationsView: View {
             AuthBackgroundView()
 
             VStack(spacing: 0) {
-                NotifHeaderView(unreadCount: unreadCount, dismiss: dismiss, onClear: { showClearAlert = true })
+                // «قرأت الكل» بكبسة وحدة بدون رسالة تأكيد
+                NotifHeaderView(unreadCount: unreadCount, dismiss: dismiss, onClear: {
+                    NotificationReadStore.markAllRead(notifications.map { $0.id })
+                    withAnimation { readTick += 1 }
+                })
                     .padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 16)
 
                 NotifFilterBar(filters: filters, selected: $selectedFilter)
@@ -65,28 +86,22 @@ struct NotificationsView: View {
                 } else if filtered.isEmpty {
                     Spacer()
                     VStack(spacing: 14) {
-                        Text("🔔").font(.system(size: 52))
+                        Image(systemName: "bell").font(.system(size: 44)).foregroundColor(AuthColors.lilac)
                         Text(L("notif_empty_title")).font(.custom("Tajawal-Bold", size: 18)).foregroundColor(.white)
                         Text(L("notif_empty_sub"))
-                            .font(.custom("Tajawal-Regular", size: 14)).foregroundColor(Color.white.opacity(0.4))
+                            .font(.custom("Tajawal-Regular", size: 14)).foregroundColor(Color.white.opacity(0.6))
                     }
                     Spacer()
                 } else {
                     ScrollView(showsIndicators: false) {
                         VStack(spacing: 0) {
-                            if !unread.isEmpty {
-                                NotifSectionHeader(title: L("notif_unread_section"), count: unreadCount)
-                                ForEach(unread) { notif in
-                                    NotifRow(notif: notif, isRead: false)
-                                        .onTapGesture { handleTap(notif) }
-                                }
-                                .padding(.horizontal, 20)
-                            }
-                            if !read.isEmpty {
-                                NotifSectionHeader(title: L("notif_previous_section"), count: nil)
-                                ForEach(read) { notif in
-                                    NotifRow(notif: notif, isRead: true)
-                                        .onTapGesture { handleTap(notif) }
+                            ForEach(sections, id: \.title) { section in
+                                NotifSectionHeader(title: section.title, count: nil)
+                                ForEach(section.items) { notif in
+                                    Button { handleTap(notif) } label: {
+                                        NotifRow(notif: notif, isRead: NotificationReadStore.isRead(notif.id))
+                                    }
+                                    .buttonStyle(.plain)
                                 }
                                 .padding(.horizontal, 20)
                             }
@@ -98,14 +113,6 @@ struct NotificationsView: View {
         }
         .navigationBarHidden(true)
         .autoLayoutDirection()
-        .alert(L("notif_clear_all_title"), isPresented: $showClearAlert) {
-            Button(L("notif_mark_all"), role: .destructive) {
-                NotificationReadStore.markAllRead(notifications.map { $0.id })
-            }
-            Button(L("cancel_button"), role: .cancel) {}
-        } message: {
-            Text(L("notif_clear_all_message"))
-        }
         .onAppear(perform: loadNotifications)
     }
 
@@ -151,11 +158,13 @@ struct NotifHeaderView: View {
                         .fill(Color.white.opacity(0.04))
                         .frame(width: 40, height: 40)
                         .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.white.opacity(0.08), lineWidth: 1))
-                    Image(systemName: "chevron.right")
+                    Image(systemName: AppLanguage.isArabic ? "chevron.right" : "chevron.left")
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundColor(.white)
                 }
+                .frame(width: 44, height: 44)
             }
+            .accessibilityLabel(L("ingscan_back"))
             Spacer()
             VStack(spacing: 2) {
                 Text(L("notif_title"))
@@ -169,16 +178,12 @@ struct NotifHeaderView: View {
             }
             Spacer()
             Button(action: onClear) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 12)
-                        .fill(Color.white.opacity(0.04))
-                        .frame(width: 40, height: 40)
-                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.white.opacity(0.08), lineWidth: 1))
-                    Image(systemName: "checkmark.circle")
-                        .font(.system(size: 15))
-                        .foregroundColor(Color.white.opacity(0.5))
-                }
+                Text(L("notif_read_all"))
+                    .font(.custom("Tajawal-Bold", size: 13))
+                    .foregroundColor(unreadCount > 0 ? AuthColors.lilac : AuthColors.textMuted)
+                    .frame(minWidth: 44, minHeight: 44)
             }
+            .disabled(unreadCount == 0)
         }
     }
 }
@@ -195,15 +200,11 @@ struct NotifFilterBar: View {
                     Button(action: { withAnimation { selected = f } }) {
                     Text(L("notif_filter_\(f)"))
                             .font(.custom("Tajawal-Bold", size: 13))
-                            .foregroundColor(selected == f ? .white : Color.white.opacity(0.4))
+                            .foregroundColor(selected == f ? .white : Color.white.opacity(0.7))
                             .padding(.horizontal, 16)
-                            .padding(.vertical, 8)
+                            .frame(minHeight: 44)
                             .background(
-                                selected == f
-                                    ? LinearGradient(colors: [AuthColors.primaryPurple, AuthColors.primaryPink],
-                                                     startPoint: .leading, endPoint: .trailing).cornerRadius(20)
-                                    : LinearGradient(colors: [Color.white.opacity(0.05)],
-                                                     startPoint: .leading, endPoint: .trailing).cornerRadius(20)
+                                (selected == f ? AuthColors.primaryPurple.opacity(0.35) : Color.white.opacity(0.05)).cornerRadius(22)
                             )
                     }
                 }
@@ -240,28 +241,32 @@ struct NotifRow: View {
     let notif: GlowFitAPI.AppNotification
     let isRead: Bool
 
+    private var kind: String { NotificationsView.kind(notif) }
     private var icon: String {
-        switch notif.type {
-        case "scan": return "🔬"
-        case "order": return "🛍️"
-        case "routine": return "☀️"
-        default: return "🔔"
+        switch kind {
+        case "reports": return "chart.bar.fill"
+        case "routine": return "sun.max.fill"
+        case "community": return "person.2.fill"
+        default: return "bell.fill"
         }
     }
-    private var iconBg: Color {
-        switch notif.type {
-        case "scan": return Color(red: 0.58, green: 0.20, blue: 0.92).opacity(0.2)
-        case "order": return Color(red: 0.93, green: 0.28, blue: 0.60).opacity(0.2)
-        case "routine": return Color(red: 0.98, green: 0.75, blue: 0.14).opacity(0.2)
-        default: return AuthColors.primaryPurple.opacity(0.2)
+    private var iconColor: Color {
+        switch kind {
+        case "reports": return AuthColors.lilac
+        case "routine": return AuthColors.warning
+        case "community": return AuthColors.primaryPink
+        default: return AuthColors.lilac
         }
+    }
+    private var kindLabel: String {
+        kind == "general" ? L("notif_kind_general") : L("notif_filter_\(kind)")
     }
 
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
             ZStack {
-                RoundedRectangle(cornerRadius: 14).fill(iconBg).frame(width: 48, height: 48)
-                Text(icon).font(.system(size: 22))
+                RoundedRectangle(cornerRadius: 14).fill(iconColor.opacity(0.15)).frame(width: 48, height: 48)
+                Image(systemName: icon).font(.system(size: 19)).foregroundColor(iconColor)
             }
             VStack(alignment: .leading, spacing: 5) {
                 HStack(alignment: .top) {
@@ -276,13 +281,16 @@ struct NotifRow: View {
                 }
                 Text(notif.body)
                     .font(.custom("Tajawal-Regular", size: 12))
-                    .foregroundColor(Color.white.opacity(isRead ? 0.3 : 0.55))
+                    .foregroundColor(Color.white.opacity(isRead ? 0.55 : 0.7))
                     .lineSpacing(3)
                     .lineLimit(3)
-                Text(GlowFitAPI.humanRelativeDate(notif.created_at))
-                    .font(.custom("Tajawal-Regular", size: 11))
-                    .foregroundColor(Color.white.opacity(0.25))
-                    .padding(.top, 2)
+                HStack(spacing: 6) {
+                    Text(kindLabel).font(.custom("Tajawal-Bold", size: 12)).foregroundColor(iconColor)
+                    Text("· " + GlowFitAPI.humanRelativeDate(notif.created_at))
+                        .font(.custom("Tajawal-Regular", size: 12))
+                        .foregroundColor(AuthColors.textMuted)
+                }
+                .padding(.top, 2)
             }
         }
         .padding(.vertical, 14)

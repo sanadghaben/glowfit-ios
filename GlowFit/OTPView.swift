@@ -103,7 +103,7 @@ struct OTPView: View {
                     } else if secondsRemaining > 0 {
                         Text(String(format: L("otp_resend_in"), timeString))
                             .font(.custom("Tajawal-Regular", size: 13))
-                            .foregroundColor(.white.opacity(0.3))
+                            .foregroundColor(.white.opacity(0.6))
                             .padding(.top, 5)
                     } else {
                         Button(action: resendCode) {

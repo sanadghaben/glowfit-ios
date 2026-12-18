@@ -194,10 +194,10 @@ struct CommunityView: View {
                         Text(f.label)
                             .font(.custom("Tajawal-Bold", size: 13))
                             .foregroundColor(on ? .white : CommunityColors.body)
-                            .padding(.horizontal, 16).frame(minHeight: 36)
-                            .background(on ? AuthColors.primaryPink : CommunityColors.card)
+                            .padding(.horizontal, 16).frame(minHeight: 44)
+                            .background(on ? AuthColors.primaryPurple.opacity(0.35) : CommunityColors.card)
                             .clipShape(Capsule())
-                            .overlay(Capsule().stroke(on ? AuthColors.primaryPink : CommunityColors.border, lineWidth: 1))
+                            .overlay(Capsule().stroke(on ? AuthColors.primaryPurple.opacity(0.7) : CommunityColors.border, lineWidth: 1))
                     }
                 }
             }
@@ -280,7 +280,7 @@ struct CommunityPostCard: View {
                     }
                     Spacer()
                     Text(post.kind.label)
-                        .font(.custom("Tajawal-Medium", size: 11)).foregroundColor(CommunityColors.muted)
+                        .font(.custom("Tajawal-Medium", size: 12)).foregroundColor(CommunityColors.muted)
                         .padding(.horizontal, 10).padding(.vertical, 3)
                         .background(CommunityColors.chip).clipShape(Capsule())
                 }
@@ -297,8 +297,8 @@ struct CommunityPostCard: View {
                     }
                     Text(post.title).font(.custom("Tajawal-Bold", size: 16)).foregroundColor(CommunityColors.text)
                         .multilineTextAlignment(.leading)
-                    Text(post.body).font(.custom("Tajawal-Regular", size: 13)).foregroundColor(CommunityColors.body)
-                        .lineSpacing(4).lineLimit(3).multilineTextAlignment(.leading)
+                    Text(post.body).font(.custom("Tajawal-Regular", size: 15)).foregroundColor(CommunityColors.text.opacity(0.92))
+                        .lineSpacing(5).lineLimit(3).multilineTextAlignment(.leading)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -495,7 +495,7 @@ struct ApplicationSteps: View {
                 VStack(spacing: 4) {
                     Capsule().fill(i <= step ? AnyShapeStyle(LinearGradient(colors: [AuthColors.primaryPurple, AuthColors.primaryPink], startPoint: .leading, endPoint: .trailing)) : AnyShapeStyle(Color.white.opacity(0.1)))
                         .frame(height: 4)
-                    Text(L("community_step_\(i)")).font(.custom("Tajawal-Regular", size: 11))
+                    Text(L("community_step_\(i)")).font(.custom("Tajawal-Regular", size: 12))
                         .foregroundColor(i <= step ? CommunityColors.text : CommunityColors.muted)
                 }
             }

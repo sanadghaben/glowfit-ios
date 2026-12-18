@@ -169,7 +169,7 @@ struct LegalHeaderBadge: View {
                 Circle().fill(LinearGradient(colors:[AuthColors.primaryPurple.opacity(0.2),AuthColors.primaryPink.opacity(0.15)],startPoint:.topLeading,endPoint:.bottomTrailing)).frame(width:64,height:64)
                 Text(icon).font(.system(size:28))
             }
-            Text(updated).font(.custom("Tajawal-Regular",size:12)).foregroundColor(Color.white.opacity(0.35))
+            Text(updated).font(.custom("Tajawal-Regular",size:12)).foregroundColor(Color.white.opacity(0.6))
                 .padding(.horizontal,12).padding(.vertical,5)
                 .background(Color.white.opacity(0.04)).cornerRadius(8)
         }

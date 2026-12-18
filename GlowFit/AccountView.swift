@@ -173,7 +173,7 @@ struct UserAvatarSection: View {
                         .foregroundColor(.white)
                     Text(profile?.email ?? (GlowFitAPI.currentUserId != nil ? "" : "—"))
                         .font(.custom("Tajawal-Regular", size: 14))
-                        .foregroundColor(Color.white.opacity(0.4))
+                        .foregroundColor(Color.white.opacity(0.6))
                 }
             }
         }
@@ -251,7 +251,7 @@ struct SkinProfileSection: View {
                 } else {
                     Text(L("account_no_scan_prompt"))
                         .font(.custom("Tajawal-Regular", size: 13))
-                        .foregroundColor(Color.white.opacity(0.35))
+                        .foregroundColor(Color.white.opacity(0.6))
                 }
             }
             .padding(20).background(Color.white.opacity(0.03)).cornerRadius(20)
@@ -321,7 +321,7 @@ struct SettingsSection: View {
                 //     title: "طلباتي", subtitle: "تتبع حالة طلباتك والمشتريات"
                 // ) {
                 //     Image(systemName: AppLanguage.forwardChevron)
-                //         .font(.system(size: 14)).foregroundColor(Color.white.opacity(0.3))
+                //         .font(.system(size: 14)).foregroundColor(Color.white.opacity(0.6))
                 // }
                 // .onTapGesture { showOrders = true }
                 //
@@ -346,7 +346,7 @@ struct SettingsSection: View {
                     title: L("account_language_title"), subtitle: AppLanguage.isArabic ? L("lang_name_arabic") : L("lang_name_english")
                 ) {
                     Image(systemName: AppLanguage.forwardChevron)
-                        .font(.system(size: 14)).foregroundColor(Color.white.opacity(0.3))
+                        .font(.system(size: 14)).foregroundColor(Color.white.opacity(0.6))
                 }
                 .onTapGesture { showLanguage = true }
 
@@ -358,7 +358,7 @@ struct SettingsSection: View {
                     title: L("account_privacy_title"), subtitle: L("account_privacy_subtitle")
                 ) {
                     Image(systemName: AppLanguage.forwardChevron)
-                        .font(.system(size: 14)).foregroundColor(Color.white.opacity(0.3))
+                        .font(.system(size: 14)).foregroundColor(Color.white.opacity(0.6))
                 }
                 .onTapGesture { showPrivacy = true }
 
@@ -375,7 +375,7 @@ struct SettingsSection: View {
                     title: L("account_help_title"), subtitle: L("account_help_subtitle")
                 ) {
                     Image(systemName: AppLanguage.forwardChevron)
-                        .font(.system(size: 14)).foregroundColor(Color.white.opacity(0.3))
+                        .font(.system(size: 14)).foregroundColor(Color.white.opacity(0.6))
                 }
                 .onTapGesture { showHelp = true }
             }
@@ -399,7 +399,7 @@ struct SettingsRow<Action: View>: View {
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.custom("Tajawal-Medium", size: 15)).foregroundColor(.white)
-                Text(subtitle).font(.custom("Tajawal-Regular", size: 12)).foregroundColor(Color.white.opacity(0.4))
+                Text(subtitle).font(.custom("Tajawal-Regular", size: 12)).foregroundColor(Color.white.opacity(0.6))
             }
             Spacer()
             action()

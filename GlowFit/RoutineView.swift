@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 
 // MARK: - Routine View
 struct RoutineView: View {
@@ -11,6 +12,10 @@ struct RoutineView: View {
     @State private var errorMessage: String? = nil
     @State private var showAddStep = false
     @State private var reminderStep: GlowFitAPI.RoutineStepData? = nil
+    @State private var showRoutineTime = false
+    @State private var notificationsDenied = false
+    /// بيتغيّر لما تتغيّر إعدادات التذكير المحلية عشان الشاشة تنرسم من جديد
+    @State private var prefsVersion = 0
 
     private var todayString: String {
         let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; return f.string(from: Date())
@@ -61,6 +66,8 @@ struct RoutineView: View {
                         RoutineHeaderView(isGenerating: isGenerating, onRegenerate: generateRoutine)
                         RoutineSegmentPicker(selected: $selectedSegment)
                         RoutineProgressCard(completed: completedCount, total: currentSteps.count, progress: progress, streak: streak)
+                        if notificationsDenied { NotificationsOffBanner() }
+                        RoutineReminderLine(isMorning: selectedSegment == .morning, version: prefsVersion) { showRoutineTime = true }
                         RoutineStepsSection(steps: currentSteps, isDone: { completedTodayIds.contains($0) }, onToggle: toggleStep,
                                             onSetReminder: { step in reminderStep = step },
                                             onAddStep: { showAddStep = true },
@@ -77,14 +84,28 @@ struct RoutineView: View {
         }
         .navigationBarHidden(true)
         .autoLayoutDirection()
-        .onAppear(perform: loadAll)
+        .onAppear {
+            loadAll()
+            RoutineReminders.checkDenied { notificationsDenied = $0 }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
+            RoutineReminders.checkDenied { notificationsDenied = $0 }
+        }
         .sheet(isPresented: $showAddStep) {
-            AddCustomStepSheet(isMorning: selectedSegment == .morning, onAdd: { title, icon, note, reminderTime in
-                addStep(title: title, icon: icon, note: note, reminderTime: reminderTime)
-            })
+            AddCustomStepSheet(isMorning: selectedSegment == .morning,
+                               morningSteps: steps(for: "morning"), eveningSteps: steps(for: "evening"),
+                               onAdd: addStep)
         }
         .sheet(item: $reminderStep) { step in
-            ReminderTimeSheet(step: step, isMorning: selectedSegment == .morning, onSave: { time in setReminder(stepId: step.id, time: time) })
+            ReminderTimeSheet(step: step, isMorning: selectedSegment == .morning, onSave: { mode, time in setReminder(step: step, mode: mode, time: time) })
+        }
+        .sheet(isPresented: $showRoutineTime) {
+            RoutineTimeSheet(isMorning: selectedSegment == .morning) { time in
+                RoutineReminderPrefs.setRoutineTime(time, isMorning: selectedSegment == .morning)
+                if time != nil { RoutineReminders.requestPermission() }
+                prefsVersion += 1
+                RoutineReminders.syncAll(with: allSteps, routines: routines)
+            }
         }
     }
 
@@ -100,22 +121,62 @@ struct RoutineView: View {
         }
     }
 
-    private func addStep(title: String, icon: String, note: String, reminderTime: String?) {
-        guard let routineId = currentRoutineId else { return }
-        let order = (currentSteps.map { $0.step_order ?? 0 }.max() ?? -1) + 1
-        if reminderTime != nil { RoutineReminders.requestPermission() }
-        GlowFitAPI.addCustomStep(routineId: routineId, title: title, icon: icon, note: note, reminderTime: reminderTime, order: order) { success in
-            if success { loadAll() }
+    private func steps(for timeOfDay: String) -> [GlowFitAPI.RoutineStepData] {
+        guard let id = routines.first(where: { $0.time_of_day == timeOfDay })?.id else { return [] }
+        return allSteps.filter { $0.routine_id == id }.sorted { ($0.step_order ?? 0) < ($1.step_order ?? 0) }
+    }
+
+    /// إضافة خطوة لروتين واحد أو للاثنين، بعد خطوة معيّنة (nil = بالآخر، "" = بالأول)
+    private func addStep(_ new: NewStepRequest) {
+        let group = DispatchGroup()
+        for tod in new.targets {
+            guard let routineId = routines.first(where: { $0.time_of_day == tod })?.id else { continue }
+            let list = steps(for: tod)
+            let isMorning = tod == "morning"
+            var insertAt = list.count
+            if let after = new.afterStepId[tod] {
+                insertAt = after.isEmpty ? 0 : ((list.firstIndex { $0.id == after } ?? (list.count - 1)) + 1)
+            }
+            // نزيح الخطوات اللي بعد المكان الجديد خطوة لتحت
+            for (i, step) in list.enumerated() where i >= insertAt {
+                group.enter()
+                GlowFitAPI.updateStepOrder(stepId: step.id, newOrder: i + 1) { _ in group.leave() }
+            }
+            for (i, step) in list.enumerated() where i < insertAt && step.step_order != i {
+                group.enter()
+                GlowFitAPI.updateStepOrder(stepId: step.id, newOrder: i) { _ in group.leave() }
+            }
+            let time: String? = new.mode == .custom ? (isMorning ? new.morningTime : new.eveningTime) : nil
+            group.enter()
+            GlowFitAPI.addCustomStep(routineId: routineId, title: new.title, icon: new.icon, note: new.note,
+                                     reminderTime: time, order: insertAt) { _ in group.leave() }
+        }
+        if new.mode != .none { RoutineReminders.requestPermission() }
+        group.notify(queue: .main) {
+            if new.mode == .none {
+                // الخطوة الجديدة ما إلها id لسا، فمنعلّمها بعد ما تنحمّل
+                GlowFitAPI.getMyRoutines { _, st in
+                    for s in st where s.displayTitle == new.title && !allSteps.contains(where: { $0.id == s.id }) {
+                        RoutineReminderPrefs.setMuted(true, stepId: s.id)
+                    }
+                    loadAll()
+                }
+            } else {
+                loadAll()
+            }
         }
     }
 
-    private func setReminder(stepId: String, time: String?) {
-        if time != nil {
-            RoutineReminders.requestPermission()
-        } else {
-            RoutineReminders.cancel(stepId: stepId)
+    private func setReminder(step: GlowFitAPI.RoutineStepData, mode: StepReminderMode, time: String?) {
+        RoutineReminderPrefs.setMuted(mode == .none, stepId: step.id)
+        if mode != .none { RoutineReminders.requestPermission() }
+        let newTime: String? = mode == .custom ? time : nil
+        prefsVersion += 1
+        if newTime == step.reminder_time || (newTime == nil && (step.reminder_time ?? "").isEmpty) {
+            RoutineReminders.syncAll(with: allSteps, routines: routines)
+            return
         }
-        GlowFitAPI.updateStepReminder(stepId: stepId, reminderTime: time) { success in
+        GlowFitAPI.updateStepReminder(stepId: step.id, reminderTime: newTime) { success in
             if success { loadAll() }
         }
     }
@@ -252,7 +313,7 @@ struct RoutineHeaderView: View {
                     .foregroundColor(.white)
                 Text(L("routine_care_subtitle"))
                     .font(.custom("Tajawal-Regular", size: 13))
-                    .foregroundColor(Color.white.opacity(0.4))
+                    .foregroundColor(AuthColors.textSecondary)
             }
             Spacer()
             Button(action: onRegenerate) {
@@ -260,7 +321,7 @@ struct RoutineHeaderView: View {
                     RoundedRectangle(cornerRadius: 12)
                         .fill(LinearGradient(colors: [AuthColors.primaryPurple, AuthColors.primaryPink],
                                              startPoint: .topLeading, endPoint: .bottomTrailing))
-                        .frame(width: 40, height: 40)
+                        .frame(width: 44, height: 44)
                     if isGenerating {
                         ProgressView().tint(.white).scaleEffect(0.7)
                     } else {
@@ -284,9 +345,8 @@ struct RoutineSegmentPicker: View {
                 Button(action: { withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) { selected = seg } }) {
                     Text(seg.displayName)
                         .font(.custom("Tajawal-Bold", size: 14))
-                        .foregroundColor(selected == seg ? .white : Color.white.opacity(0.4))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 11)
+                        .foregroundColor(selected == seg ? .white : Color.white.opacity(0.65))
+                        .frame(maxWidth: .infinity, minHeight: 44)
                         .background(
                             Group {
                                 if selected == seg {
@@ -318,19 +378,18 @@ struct RoutineProgressCard: View {
         VStack(spacing: 18) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("\(completed) / \(total)")
-                        .font(.system(size: 38, weight: .black))
-                        .foregroundStyle(LinearGradient(colors: [AuthColors.primaryPurple, AuthColors.primaryPink],
-                                                        startPoint: .topLeading, endPoint: .bottomTrailing))
+                    Text(String(format: L("routine_progress_of"), completed, total))
+                        .font(.custom("Tajawal-Bold", size: 30))
+                        .foregroundColor(.white)
                     Text(L("routine_steps_completed_today"))
                         .font(.custom("Tajawal-Regular", size: 13))
-                        .foregroundColor(Color.white.opacity(0.45))
+                        .foregroundColor(AuthColors.textSecondary)
                 }
                 Spacer()
                 VStack(spacing: 4) {
                     ZStack {
-                        Circle().fill(Color(red: 0.98, green: 0.75, blue: 0.14).opacity(0.15)).frame(width: 52, height: 52)
-                        Text("🔥").font(.system(size: 26))
+                        Circle().fill(AuthColors.warning.opacity(0.15)).frame(width: 52, height: 52)
+                        Image(systemName: "flame.fill").font(.system(size: 22)).foregroundColor(AuthColors.warning)
                     }
                     Text(String(format: L("routine_streak_days"), streak))
                         .font(.custom("Tajawal-Bold", size: 12))
@@ -351,18 +410,17 @@ struct RoutineProgressCard: View {
             HStack {
                 Label(progress >= 1 ? L("routine_all_done_today") : L("routine_keep_going"), systemImage: "sparkles")
                     .font(.custom("Tajawal-Medium", size: 12))
-                    .foregroundColor(AuthColors.primaryPurple)
+                    .foregroundColor(AuthColors.lilac)
                 Spacer()
                 Text("\(Int(progress * 100))%")
                     .font(.custom("Tajawal-Bold", size: 12))
-                    .foregroundColor(AuthColors.primaryPink)
+                    .foregroundColor(AuthColors.lilac)
             }
         }
         .padding(22)
-        .background(LinearGradient(colors: [AuthColors.primaryPurple.opacity(0.15), AuthColors.primaryPink.opacity(0.1)],
-                                   startPoint: .topLeading, endPoint: .bottomTrailing))
+        .background(Color.white.opacity(0.04))
         .cornerRadius(24)
-        .overlay(RoundedRectangle(cornerRadius: 24).stroke(AuthColors.primaryPurple.opacity(0.2), lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: 24).stroke(Color.white.opacity(0.08), lineWidth: 1))
         .onAppear { withAnimation { animated = true } }
         .onChange(of: progress) { _ in
             animated = false
@@ -385,7 +443,7 @@ struct RoutineStepsSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 8) {
-                Text("📋").font(.system(size: 16))
+                Image(systemName: "list.bullet").font(.system(size: 15, weight: .semibold)).foregroundColor(AuthColors.lilac)
                 Text(L("routine_steps_label")).font(.custom("Tajawal-Bold", size: 16)).foregroundColor(.white)
                 Spacer()
                 Button(action: onAddStep) {
@@ -393,9 +451,9 @@ struct RoutineStepsSection: View {
                         Image(systemName: "plus").font(.system(size: 11, weight: .bold))
                         Text(L("routine_add_step")).font(.custom("Tajawal-Bold", size: 12))
                     }
-                    .foregroundColor(AuthColors.primaryPurple)
-                    .padding(.horizontal, 12).padding(.vertical, 7)
-                    .background(AuthColors.primaryPurple.opacity(0.1))
+                    .foregroundColor(AuthColors.lilac)
+                    .padding(.horizontal, 12).frame(minHeight: 36)
+                    .background(AuthColors.primaryPurple.opacity(0.15))
                     .cornerRadius(10)
                 }
             }
@@ -450,35 +508,38 @@ struct RoutineStepCard: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(step.displayTitle ?? L("routine_step_default_name"))
                         .font(.custom("Tajawal-Bold", size: 15))
-                        .foregroundColor(done ? Color.white.opacity(0.5) : .white)
-                        .strikethrough(done, color: Color.white.opacity(0.3))
+                        .foregroundColor(done ? Color.white.opacity(0.6) : .white)
+                        .strikethrough(done, color: Color.white.opacity(0.4))
                     if !subtitle.isEmpty {
                         Text(subtitle)
                             .font(.custom("Tajawal-Regular", size: 12))
-                            .foregroundColor(Color.white.opacity(0.3))
+                            .foregroundColor(Color.white.opacity(0.6))
                             .lineLimit(1)
                     }
                 }
                 Spacer()
 
-                // زر التذكير — بيصير لون بنفسجي لو فيه وقت محدد أصلاً
+                // زر التذكير: وقت خاص (بالوقت)، مع الروتين، أو مسكّت
                 Button(action: onReminderTap) {
+                    let mode = RoutineReminderPrefs.mode(for: step)
                     VStack(spacing: 2) {
-                        Image(systemName: (step.reminder_time?.isEmpty == false) ? "bell.fill" : "bell")
+                        Image(systemName: mode == .none ? "bell.slash" : (mode == .custom ? "bell.fill" : "bell"))
                             .font(.system(size: 15))
-                            .foregroundColor((step.reminder_time?.isEmpty == false) ? AuthColors.primaryPink : Color.white.opacity(0.3))
-                        if let time = step.reminder_time, !time.isEmpty {
-                            Text(time)
-                                .font(.custom("Tajawal-Bold", size: 9))
-                                .foregroundColor(AuthColors.primaryPink)
+                            .foregroundColor(mode == .custom ? AuthColors.lilac : Color.white.opacity(0.6))
+                        if mode == .custom, let time = step.reminder_time, !time.isEmpty {
+                            Text(RoutineTimeRange.displayString(hhmm: time))
+                                .font(.custom("Tajawal-Bold", size: 12))
+                                .foregroundColor(AuthColors.lilac)
+                                .lineLimit(1).fixedSize()
                         }
                     }
-                    .frame(width: 34)
+                    .frame(minWidth: 44, minHeight: 44)
                 }
+                .accessibilityLabel(L("routine_step_reminder_title"))
 
                 Button(action: onToggle) {
                     ZStack {
-                        Circle().stroke(done ? Color.clear : Color.white.opacity(0.15), lineWidth: 2).frame(width: 26, height: 26)
+                        Circle().stroke(done ? Color.clear : Color.white.opacity(0.35), lineWidth: 2).frame(width: 26, height: 26)
                         if done {
                             Circle()
                                 .fill(LinearGradient(colors: [AuthColors.primaryPurple, AuthColors.primaryPink], startPoint: .topLeading, endPoint: .bottomTrailing))
@@ -486,6 +547,7 @@ struct RoutineStepCard: View {
                             Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundColor(.white)
                         }
                     }
+                    .frame(width: 44, height: 44)
                 }
             }
 
@@ -493,13 +555,15 @@ struct RoutineStepCard: View {
             HStack(spacing: 18) {
                 Button(action: onMoveUp) {
                     Image(systemName: "chevron.up").font(.system(size: 12, weight: .bold))
-                        .foregroundColor(canMoveUp ? .white.opacity(0.5) : .white.opacity(0.12))
+                        .foregroundColor(canMoveUp ? .white.opacity(0.65) : .white.opacity(0.2))
+                        .frame(width: 44, height: 32)
                 }
                 .disabled(!canMoveUp)
 
                 Button(action: onMoveDown) {
                     Image(systemName: "chevron.down").font(.system(size: 12, weight: .bold))
-                        .foregroundColor(canMoveDown ? .white.opacity(0.5) : .white.opacity(0.12))
+                        .foregroundColor(canMoveDown ? .white.opacity(0.65) : .white.opacity(0.2))
+                        .frame(width: 44, height: 32)
                 }
                 .disabled(!canMoveDown)
 
@@ -508,12 +572,13 @@ struct RoutineStepCard: View {
                 Button(action: { showDeleteConfirm = true }) {
                     HStack(spacing: 4) {
                         Image(systemName: "trash").font(.system(size: 11))
-                        Text(L("routine_delete")).font(.custom("Tajawal-Medium", size: 11))
+                        Text(L("routine_delete")).font(.custom("Tajawal-Medium", size: 12))
                     }
-                    .foregroundColor(Color(red: 0.97, green: 0.44, blue: 0.44).opacity(0.7))
+                    .foregroundColor(AuthColors.danger.opacity(0.85))
+                    .frame(minHeight: 32)
                 }
             }
-            .padding(.top, 10)
+            .padding(.top, 6)
         }
         .padding(.vertical, 14)
         .padding(.horizontal, 16)
@@ -526,86 +591,6 @@ struct RoutineStepCard: View {
         } message: {
             Text(L("routine_delete_confirm_message"))
         }
-    }
-}
-
-// MARK: - Add Custom Step Sheet
-struct AddCustomStepSheet: View {
-    let isMorning: Bool
-    let onAdd: (String, String, String, String?) -> Void
-    @Environment(\.dismiss) var dismiss
-
-    @State private var title = ""
-    @State private var icon = "✨"
-    @State private var note = ""
-    @State private var reminderEnabled = false
-    @State private var reminderDate: Date
-
-    let iconOptions = ["✨", "🧴", "💧", "🧼", "☀️", "🌙", "🧖‍♀️", "💆‍♀️", "🍯", "🧊"]
-
-    init(isMorning: Bool, onAdd: @escaping (String, String, String, String?) -> Void) {
-        self.isMorning = isMorning
-        self.onAdd = onAdd
-        _reminderDate = State(initialValue: RoutineTimeRange.defaultTime(isMorning: isMorning))
-    }
-
-    var body: some View {
-        AccountSheet(title: L("routine_add_step_title")) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(L("routine_choose_icon")).font(.custom("Tajawal-Medium", size: 13)).foregroundColor(.white.opacity(0.6))
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 10)], spacing: 10) {
-                    ForEach(iconOptions, id: \.self) { opt in
-                        Button(action: { icon = opt }) {
-                            Text(opt).font(.system(size: 22))
-                                .frame(width: 44, height: 44)
-                                .background(icon == opt ? AuthColors.primaryPurple.opacity(0.25) : Color.white.opacity(0.04))
-                                .cornerRadius(12)
-                                .overlay(RoundedRectangle(cornerRadius: 12).stroke(icon == opt ? AuthColors.primaryPurple : Color.clear, lineWidth: 1.5))
-                        }
-                    }
-                }
-            }
-
-            EditField(label: L("field_step_name"), icon: "text.cursor", text: $title)
-            EditField(label: L("field_note_optional"), icon: "note.text", text: $note)
-
-            Toggle(isOn: $reminderEnabled) {
-                Text(L("routine_enable_reminder")).font(.custom("Tajawal-Medium", size: 14)).foregroundColor(.white)
-            }
-            .tint(AuthColors.primaryPurple)
-
-            if reminderEnabled {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(isMorning ? L("routine_reminder_time_morning") : L("routine_reminder_time_evening"))
-                        .font(.custom("Tajawal-Medium", size: 12)).foregroundColor(.white.opacity(0.5))
-                    DatePicker("", selection: $reminderDate, in: RoutineTimeRange.range(isMorning: isMorning), displayedComponents: .hourAndMinute)
-                        .datePickerStyle(.wheel)
-                        .colorScheme(.dark)
-                        .labelsHidden()
-                        .frame(maxWidth: .infinity)
-                    Text(RoutineTimeRange.displayString(reminderDate))
-                        .font(.custom("Tajawal-Bold", size: 14)).foregroundColor(AuthColors.primaryPink)
-                        .frame(maxWidth: .infinity, alignment: .center)
-                }
-            }
-
-            Button(action: {
-                let time: String? = reminderEnabled ? formattedTime(reminderDate) : nil
-                onAdd(title.isEmpty ? L("routine_new_step") : title, icon, note, time)
-                dismiss()
-            }) {
-                Text(L("routine_add_step_button"))
-                    .font(.custom("Tajawal-Bold", size: 17)).foregroundColor(.white)
-                    .frame(maxWidth: .infinity).padding(.vertical, 16)
-                    .background(LinearGradient(colors: [AuthColors.primaryPurple, AuthColors.primaryPink], startPoint: .leading, endPoint: .trailing))
-                    .cornerRadius(14)
-            }
-            .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty)
-        }
-    }
-
-    private func formattedTime(_ date: Date) -> String {
-        let f = DateFormatter(); f.dateFormat = "HH:mm"; return f.string(from: date)
     }
 }
 
@@ -633,77 +618,26 @@ enum RoutineTimeRange {
 
     static func displayString(_ date: Date) -> String {
         let f = DateFormatter()
-        f.locale = Locale(identifier: "ar")
+        f.locale = AppLanguage.locale
         f.dateFormat = "h:mm a"
         return f.string(from: date)
     }
-}
 
-// MARK: - Reminder Time Sheet
-struct ReminderTimeSheet: View {
-    let step: GlowFitAPI.RoutineStepData
-    let isMorning: Bool
-    let onSave: (String?) -> Void
-    @Environment(\.dismiss) var dismiss
-
-    @State private var enabled: Bool
-    @State private var time: Date
-
-    init(step: GlowFitAPI.RoutineStepData, isMorning: Bool, onSave: @escaping (String?) -> Void) {
-        self.step = step
-        self.isMorning = isMorning
-        self.onSave = onSave
-        let hasTime = step.reminder_time?.isEmpty == false
-        _enabled = State(initialValue: hasTime)
-        if let raw = step.reminder_time, let parsed = Self.parse(raw) {
-            _time = State(initialValue: parsed)
-        } else {
-            _time = State(initialValue: RoutineTimeRange.defaultTime(isMorning: isMorning))
-        }
+    /// "20:30" → "8:30 م" / "8:30 PM"
+    static func displayString(hhmm: String) -> String {
+        guard let d = date(hhmm: hhmm) else { return hhmm }
+        return displayString(d)
     }
 
-    var body: some View {
-        AccountSheet(title: String(format: L("routine_reminder_title"), step.displayTitle ?? L("routine_step_default_name"))) {
-            Toggle(isOn: $enabled) {
-                Text(L("routine_enable_step_reminder")).font(.custom("Tajawal-Medium", size: 14)).foregroundColor(.white)
-            }
-            .tint(AuthColors.primaryPurple)
-
-            if enabled {
-                Text(isMorning ? L("routine_reminder_time_morning") : L("routine_reminder_time_evening"))
-                    .font(.custom("Tajawal-Medium", size: 12)).foregroundColor(.white.opacity(0.5))
-                DatePicker(L("routine_reminder_time"), selection: $time, in: RoutineTimeRange.range(isMorning: isMorning), displayedComponents: .hourAndMinute)
-                    .datePickerStyle(.wheel)
-                    .colorScheme(.dark)
-                    .labelsHidden()
-                    .frame(maxWidth: .infinity)
-                Text(RoutineTimeRange.displayString(time))
-                    .font(.custom("Tajawal-Bold", size: 14)).foregroundColor(AuthColors.primaryPink)
-                    .frame(maxWidth: .infinity, alignment: .center)
-            }
-
-            Button(action: {
-                onSave(enabled ? formattedTime(time) : nil)
-                dismiss()
-            }) {
-                Text(L("routine_save")).font(.custom("Tajawal-Bold", size: 17)).foregroundColor(.white)
-                    .frame(maxWidth: .infinity).padding(.vertical, 16)
-                    .background(LinearGradient(colors: [AuthColors.primaryPurple, AuthColors.primaryPink], startPoint: .leading, endPoint: .trailing))
-                    .cornerRadius(14)
-            }
-        }
+    static func date(hhmm: String) -> Date? {
+        let parts = hhmm.split(separator: ":").compactMap { Int($0) }
+        guard parts.count >= 2 else { return nil }
+        return Calendar.current.date(bySettingHour: parts[0], minute: parts[1], second: 0, of: Date())
     }
 
-    private func formattedTime(_ date: Date) -> String {
-        let f = DateFormatter(); f.dateFormat = "HH:mm"; return f.string(from: date)
-    }
-
-    private static func parse(_ raw: String) -> Date? {
-        let parts = raw.split(separator: ":").compactMap { Int($0) }
-        guard parts.count == 2 else { return nil }
-        var comps = Calendar.current.dateComponents([.year, .month, .day], from: Date())
-        comps.hour = parts[0]; comps.minute = parts[1]
-        return Calendar.current.date(from: comps)
+    static func hhmm(_ date: Date) -> String {
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "HH:mm"
+        return f.string(from: date)
     }
 }
 
@@ -720,7 +654,7 @@ struct RoutineTipsCard: View {
                     .fill(LinearGradient(colors: [AuthColors.primaryPurple.opacity(0.2), AuthColors.primaryPink.opacity(0.2)],
                                          startPoint: .topLeading, endPoint: .bottomTrailing))
                     .frame(width: 42, height: 42)
-                Text("💡").font(.system(size: 20))
+                Image(systemName: "lightbulb.fill").font(.system(size: 18)).foregroundColor(AuthColors.warning)
             }
             VStack(alignment: .leading, spacing: 6) {
                 Text(L("routine_tip_of_day"))
@@ -736,12 +670,6 @@ struct RoutineTipsCard: View {
         .background(LinearGradient(colors: [Color.blue.opacity(0.08), AuthColors.primaryPurple.opacity(0.08)],
                                    startPoint: .leading, endPoint: .trailing))
         .cornerRadius(18)
-        .overlay(
-            HStack {
-                RoundedRectangle(cornerRadius: 4).fill(AuthColors.primaryPurple).frame(width: 4)
-                Spacer()
-            }, alignment: .leading
-        )
         .overlay(RoundedRectangle(cornerRadius: 18).stroke(AuthColors.primaryPurple.opacity(0.15), lineWidth: 1))
     }
 }

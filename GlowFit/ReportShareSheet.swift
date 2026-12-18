@@ -109,7 +109,7 @@ struct ReportShareSheet: View {
                         .foregroundColor(.white)
                     Spacer()
                     Text(L("share_always_included"))
-                        .font(.custom("Tajawal-Medium", size: 11))
+                        .font(.custom("Tajawal-Medium", size: 12))
                         .foregroundColor(AuthColors.primaryPurple)
                 }
                 .padding(.horizontal, 14)

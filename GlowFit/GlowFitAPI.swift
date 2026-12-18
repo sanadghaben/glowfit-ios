@@ -635,6 +635,8 @@ enum GlowFitAPI {
         let skin_health_score: Int?
         let summary_text: String?
         let concerns: [String]?
+        /// السيرفر بيرجّعها بهالاسم بنتيجة الفحص الجديد (acne, dryness, ...)
+        let concern_tags: [String]?
         let recommendations: [String]?
         let problems_and_solutions: [ProblemSolution]?
         let recommended_products: [RecommendedProduct]?
@@ -646,7 +648,7 @@ enum GlowFitAPI {
         enum CodingKeys: String, CodingKey {
             case type_skin, estimated_age, moisture_level, pores_condition, dark_circles_percentage,
                  pigmentation, sensitivity, acne_percentage, fine_lines_percentage, skin_health_score,
-                 summary_text, concerns, recommendations, problems_and_solutions, recommended_products,
+                 summary_text, concerns, concern_tags, recommendations, problems_and_solutions, recommended_products,
                  comparison, scan_id, error
         }
     }

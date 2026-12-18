@@ -46,16 +46,19 @@ enum GlowFitAPI {
 
     /// وقت نسبي مفهوم بالعربي (زي "قبل 3 أيام"، "قبل ساعتين") بدل النص التقني الخام
     static func humanRelativeDate(_ raw: String) -> String {
-        guard let date = parseSupabaseDate(raw) else { return "منذ فترة" }
+        guard let date = parseSupabaseDate(raw) else { return L("time_a_while_ago") }
         let formatter = RelativeDateTimeFormatter()
-        formatter.locale = Locale(identifier: "ar")
+        formatter.locale = AppLanguage.locale
         formatter.unitsStyle = .full
         return formatter.localizedString(for: date, relativeTo: Date())
     }
 
     // نفس القيم المستخدمة بكل مكان تاني بالمشروع (لوحة التحكم، صفحة الهبوط، SignupView)
+    // ⚠️ كل النسخ (Xcode والمتجر) بتتصل بالإنتاج — قرار سند 27 نوفمبر: ما في Staging للآيفون.
+    // الإعلانات حقيقية بكل النسخ (قرار سند). جهاز سند منسجّله كجهاز تجريبي بـ AppDelegate.testDeviceIDs.
     static let supabaseURL = "https://ojaxkhkbyfkcwgavxihq.supabase.co"
     static let anonKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9qYXhraGtieWZrY3dnYXZ4aWhxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc2NTIxNjQsImV4cCI6MjA5MzIyODE2NH0.g5fsf1h9nQ1E3XpBCKMIVkVb7lMCp0uUc5SLUEdNZpM"
+    static let isStaging = false
 
     // =====================================================
     // MARK: - تخزين الجلسة (Session)
@@ -69,6 +72,9 @@ enum GlowFitAPI {
         UserDefaults.standard.set(userId, forKey: "gf_user_id")
         UserDefaults.standard.set(email, forKey: "gf_user_email")
         UserDefaults.standard.set(Date().timeIntervalSince1970 + Double(expiresIn), forKey: "gf_token_expires_at")
+        // بعد أي تسجيل دخول: لو رمز الجهاز (FCM) وصل قبل ما تسجّل دخولها، هلأ وقت نحفظه بحسابها
+        syncFCMTokenIfNeeded()
+        AppAnalytics.setUser(userId)
     }
 
     static func clearSession() {
@@ -77,6 +83,8 @@ enum GlowFitAPI {
         UserDefaults.standard.removeObject(forKey: "gf_user_id")
         UserDefaults.standard.removeObject(forKey: "gf_user_email")
         UserDefaults.standard.removeObject(forKey: "gf_token_expires_at")
+        UserDefaults.standard.removeObject(forKey: "gf_fcm_token_saved_for")
+        AppAnalytics.setUser(nil)
     }
 
     static var currentAccessToken: String? {
@@ -187,6 +195,7 @@ enum GlowFitAPI {
 
                     let expiresIn = json["expires_in"] as? Int ?? 3600
                     saveSession(accessToken: accessToken, refreshToken: refreshToken, userId: userId, email: userEmail, expiresIn: expiresIn)
+                    AppAnalytics.login(method: "email")
                     completion(.success(()))
 
                 } else {
@@ -247,6 +256,7 @@ enum GlowFitAPI {
 
                     let expiresIn = json["expires_in"] as? Int ?? 3600
                     saveSession(accessToken: accessToken, refreshToken: refreshToken, userId: userId, email: userEmail, expiresIn: expiresIn)
+                    AppAnalytics.signUp(method: "email")
                     completion(.success(()))
 
                 } else {
@@ -303,6 +313,7 @@ enum GlowFitAPI {
     // =====================================================
 
     static func signOut() {
+        clearFCMTokenOnServer() // عشان ما توصل إشعارات هالحساب لهالجهاز بعد تسجيل الخروج
         clearSession()
         // (اختياري) استدعاء /auth/v1/logout لإبطال الـ refresh token من طرف السيرفر أيضاً
         guard let token = currentAccessToken,
@@ -349,7 +360,7 @@ enum GlowFitAPI {
                 if (200...299).contains(httpResponse.statusCode) {
                     completion(.success(()))
                 } else {
-                    var msg = "تعذّر إعادة إرسال الرمز"
+                    var msg = L("otp_resend_failed")
                     if let data = data,
                        let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                        let rawMsg = (json["msg"] as? String) ?? (json["error_description"] as? String) {
@@ -404,6 +415,49 @@ enum GlowFitAPI {
                 completion(.success(first))
             }
         }.resume()
+        }
+    }
+
+    // =====================================================
+    // MARK: - تسجيل جهاز ودولة المستخدمة (مرة وحدة)
+    // =====================================================
+
+    /// بعد الدخول أو فتح التطبيق: إذا signup_platform أو signup_country فاضي، منعبّي الناقص بس.
+    /// الدولة من إعدادات الجوال (Region)، بدون أي إذن موقع.
+    static func recordSignupDeviceIfNeeded() {
+        guard let uid = currentUserId else { return }
+        let doneKey = "gf_signup_device_done_\(uid)"
+        if UserDefaults.standard.bool(forKey: doneKey) { return }
+        ensureFreshToken {
+            guard let token = currentAccessToken,
+                  let url = URL(string: "\(supabaseURL)/rest/v1/profiles?id=eq.\(uid)&select=signup_platform,signup_country") else { return }
+            var get = URLRequest(url: url)
+            get.setValue(anonKey, forHTTPHeaderField: "apikey")
+            get.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+            URLSession.shared.dataTask(with: get) { data, response, _ in
+                guard (response as? HTTPURLResponse)?.statusCode == 200, let data,
+                      let row = (try? JSONSerialization.jsonObject(with: data) as? [[String: Any]])?.first else { return }
+                var patch: [String: Any] = [:]
+                if (row["signup_platform"] as? String ?? "").isEmpty { patch["signup_platform"] = "ios" }
+                if (row["signup_country"] as? String ?? "").isEmpty {
+                    let code = (Locale.current.region?.identifier ?? "").uppercased()
+                    if code.count == 2, code.allSatisfy({ $0.isASCII && $0.isLetter }) { patch["signup_country"] = code }
+                }
+                if patch.isEmpty { UserDefaults.standard.set(true, forKey: doneKey); return }
+                guard let pURL = URL(string: "\(supabaseURL)/rest/v1/profiles?id=eq.\(uid)") else { return }
+                var req = URLRequest(url: pURL)
+                req.httpMethod = "PATCH"
+                req.setValue(anonKey, forHTTPHeaderField: "apikey")
+                req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+                req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+                req.setValue("return=minimal", forHTTPHeaderField: "Prefer")
+                req.httpBody = try? JSONSerialization.data(withJSONObject: patch)
+                URLSession.shared.dataTask(with: req) { _, r, _ in
+                    if let c = (r as? HTTPURLResponse)?.statusCode, (200..<300).contains(c) {
+                        UserDefaults.standard.set(true, forKey: doneKey)
+                    }
+                }.resume()
+            }.resume()
         }
     }
 
@@ -640,7 +694,7 @@ enum GlowFitAPI {
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.timeoutInterval = 60
-        request.httpBody = try? JSONSerialization.data(withJSONObject: ["image_base64": imageBase64])
+        request.httpBody = try? JSONSerialization.data(withJSONObject: ["image_base64": imageBase64, "lang": AppLanguage.isArabic ? "ar" : "en"])
 
         // نطلب وقت إضافي من نظام iOS عشان الفحص يكمل حتى لو المستخدمة طلعت
         // من التطبيق (زر الرئيسية، أو بدّلت لتطبيق تاني) أثناء انتظار النتيجة
@@ -673,6 +727,7 @@ enum GlowFitAPI {
             }
             // نحفظ آخر نتيجة فحص محلياً عشان تضل متاحة حتى لو المستخدمة طلعت من الشاشة ورجعت
             UserDefaults.standard.set(data, forKey: "gf_last_scan_result")
+            AppAnalytics.log("skin_scan_completed")
             finish(.success(result))
         }.resume()
         } // نهاية ensureFreshToken
@@ -929,6 +984,7 @@ enum GlowFitAPI {
             URLSession.shared.dataTask(with: itemsReq) { _, response, _ in
                 DispatchQueue.main.async {
                     let ok = (response as? HTTPURLResponse).map { (200...299).contains($0.statusCode) } ?? false
+                    if ok { AppAnalytics.log("order_placed", ["value": totalPrice, "currency": "SAR", "items": items.count]) }
                     completion(ok ? .success(orderId) : .failure(L("api_order_partial_save")))
                 }
             }.resume()
@@ -1179,6 +1235,7 @@ enum GlowFitAPI {
                    let userEmail = user["email"] as? String {
                     let expiresIn = json["expires_in"] as? Int ?? 3600
                     saveSession(accessToken: accessToken, refreshToken: refreshToken, userId: userId, email: userEmail, expiresIn: expiresIn)
+                    AppAnalytics.login(method: "apple")
                     completion(.success(()))
                 } else {
                     let msg = (json["msg"] as? String) ?? (json["error_description"] as? String) ?? L("api_apple_login_failed_generic")
@@ -1221,6 +1278,7 @@ enum GlowFitAPI {
                    let userEmail = user["email"] as? String {
                     let expiresIn = json["expires_in"] as? Int ?? 3600
                     saveSession(accessToken: accessToken, refreshToken: refreshToken, userId: userId, email: userEmail, expiresIn: expiresIn)
+                    AppAnalytics.login(method: "google")
                     completion(.success(()))
                 } else {
                     let msg = (json["msg"] as? String) ?? (json["error_description"] as? String) ?? L("api_google_login_failed_generic")
@@ -1233,8 +1291,44 @@ enum GlowFitAPI {
     // MARK: - إشعارات الدفع الحقيقية (Firebase)
     // =====================================================
 
-    /// يحفظ رمز جهاز المستخدمة (FCM Token) بحسابها — لازم عشان نقدر نبعتلها إشعار لاحقاً
+    /// يحفظ رمز جهاز المستخدمة (FCM Token) بحسابها — لازم عشان نقدر نبعتلها إشعار Push لاحقاً.
+    /// بنخزّن الرمز على الجهاز أولاً، لأنه ممكن يوصل من Firebase قبل تسجيل الدخول،
+    /// وبعدين بنرفعه للسيرفر أول ما يكون في مستخدمة مسجّلة.
     static func saveFCMToken(_ token: String) {
+        UserDefaults.standard.set(token, forKey: "gf_fcm_token")
+        syncFCMTokenIfNeeded()
+    }
+
+    /// يرفع رمز الجهاز المخزّن لحساب المستخدمة الحالية — بس إذا لسا ما انرفع لنفس الحساب ونفس الرمز
+    static func syncFCMTokenIfNeeded() {
+        guard let token = UserDefaults.standard.string(forKey: "gf_fcm_token"),
+              let userId = currentUserId else { return }
+        let marker = "\(userId)|\(token)"
+        guard UserDefaults.standard.string(forKey: "gf_fcm_token_saved_for") != marker else { return }
+
+        ensureFreshToken { // التوكن ممكن يكون منتهي لما يفتح التطبيق بعد فترة، فبنجدده أول
+            guard let apiToken = currentAccessToken,
+                  let url = URL(string: "\(supabaseURL)/rest/v1/profiles?id=eq.\(userId)") else { return }
+            var req = URLRequest(url: url)
+            req.httpMethod = "PATCH"
+            req.setValue(anonKey, forHTTPHeaderField: "apikey")
+            req.setValue("Bearer \(apiToken)", forHTTPHeaderField: "Authorization")
+            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            req.setValue("return=minimal", forHTTPHeaderField: "Prefer")
+            req.httpBody = try? JSONSerialization.data(withJSONObject: ["fcm_token": token])
+            URLSession.shared.dataTask(with: req) { _, response, error in
+                let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+                if error == nil, (200..<300).contains(status) {
+                    UserDefaults.standard.set(marker, forKey: "gf_fcm_token_saved_for")
+                } else {
+                    print("فشل حفظ رمز الإشعارات: \(status) \(error?.localizedDescription ?? "")")
+                }
+            }.resume()
+        }
+    }
+
+    /// يمسح رمز الجهاز من حساب المستخدمة (بنناديه قبل تسجيل الخروج مباشرة)
+    static func clearFCMTokenOnServer() {
         guard let userId = currentUserId, let apiToken = currentAccessToken,
               let url = URL(string: "\(supabaseURL)/rest/v1/profiles?id=eq.\(userId)") else { return }
         var req = URLRequest(url: url)
@@ -1243,7 +1337,7 @@ enum GlowFitAPI {
         req.setValue("Bearer \(apiToken)", forHTTPHeaderField: "Authorization")
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.setValue("return=minimal", forHTTPHeaderField: "Prefer")
-        req.httpBody = try? JSONSerialization.data(withJSONObject: ["fcm_token": token])
+        req.httpBody = try? JSONSerialization.data(withJSONObject: ["fcm_token": NSNull()])
         URLSession.shared.dataTask(with: req).resume()
     }
 
@@ -1304,6 +1398,10 @@ enum GlowFitAPI {
         let step_order: Int?
         let reminder_time: String?
         let products: RoutineProduct?
+
+        /// العنوان والملاحظة بلغة التطبيق الحالية (لو كانت من قالب الروتين)
+        var displayTitle: String? { RoutineTemplateText.localized(title) }
+        var displayNote: String? { RoutineTemplateText.localized(custom_note) }
     }
 
     struct RoutineData: Decodable, Identifiable {
@@ -1378,6 +1476,7 @@ enum GlowFitAPI {
                         createRoutine(title: L("routine_morning_name"), timeOfDay: "morning", steps: morningTemplate, bestMatch: bestMatch) { morningOK in
                             createRoutine(title: L("routine_evening_name"), timeOfDay: "evening", steps: eveningTemplate, bestMatch: bestMatch) { eveningOK in
                                 if morningOK && eveningOK {
+                                    AppAnalytics.log("routine_generated")
                                     completion(.success(()))
                                 } else {
                                     completion(.failure(L("api_build_routine_retry")))
@@ -1753,15 +1852,15 @@ enum GlowFitAPI {
 
     static func translateAuthError(_ msg: String) -> String {
         if msg.contains("Invalid login credentials") {
-            return "البريد الإلكتروني أو كلمة المرور غير صحيحة"
+            return L("auth_err_invalid_credentials")
         } else if msg.contains("Email not confirmed") {
-            return "لازم تأكدي بريدك الإلكتروني أول (تحققي من رمز OTP)"
+            return L("auth_err_email_not_confirmed")
         } else if msg.contains("Token has expired") || msg.contains("expired") {
-            return "انتهت صلاحية رمز التحقق، اطلبي رمز جديد"
+            return L("auth_err_code_expired")
         } else if msg.contains("Invalid token") || msg.contains("invalid") {
             return L("api_wrong_otp")
         } else if msg.contains("rate limit") {
-            return "تم تجاوز حد الطلبات المسموح، حاولي بعد شوي"
+            return L("auth_err_rate_limit")
         }
         return msg
     }

@@ -56,13 +56,13 @@ struct ResetPasswordOTPView: View {
                             Text(L("reset_password_new"))
                                 .font(.custom("Tajawal-Medium", size: 13))
                                 .foregroundColor(AuthColors.textSecondary)
-                            CustomTextField(icon: "🔒", placeholder: "8 أحرف على الأقل", text: $newPassword, isSecure: true, textAlignment: .trailing)
+                            CustomTextField(icon: "🔒", placeholder: L("password_min_placeholder"), text: $newPassword, isSecure: true, textAlignment: .trailing)
                         }
                         VStack(alignment: .leading, spacing: 8) {
                             Text(L("reset_password_confirm"))
                                 .font(.custom("Tajawal-Medium", size: 13))
                                 .foregroundColor(AuthColors.textSecondary)
-                            CustomTextField(icon: "🔒", placeholder: "أعيدي كتابتها", text: $confirmPassword, isSecure: true, textAlignment: .trailing)
+                            CustomTextField(icon: "🔒", placeholder: L("password_repeat_placeholder"), text: $confirmPassword, isSecure: true, textAlignment: .trailing)
                         }
                     }
                     .padding(.horizontal, 20)
@@ -76,7 +76,7 @@ struct ResetPasswordOTPView: View {
                     }
 
                     ZStack {
-                        PrimaryButton(title: isLoading ? "" : "تعيين كلمة المرور", action: submit)
+                        PrimaryButton(title: isLoading ? "" : L("reset_password_button"), action: submit)
                             .disabled(isLoading)
                         if isLoading {
                             ProgressView().progressViewStyle(CircularProgressViewStyle(tint: .white))
@@ -85,7 +85,7 @@ struct ResetPasswordOTPView: View {
                     .padding(.horizontal, 20)
 
                     Button(action: { presentationMode.wrappedValue.dismiss() }) {
-                        Text("← العودة لتسجيل الدخول")
+                        Text(L("back_to_login"))
                             .font(.custom("Tajawal-Medium", size: 13))
                             .foregroundColor(AuthColors.textSecondary)
                     }
@@ -139,10 +139,10 @@ struct ResetPasswordOTPView: View {
             errorMessage = L("otp_enter_full_code"); return
         }
         guard newPassword.count >= 8 else {
-            errorMessage = "كلمة المرور الجديدة لازم تكون 8 أحرف على الأقل"; return
+            errorMessage = L("change_password_min_length"); return
         }
         guard newPassword == confirmPassword else {
-            errorMessage = "كلمة المرور وتأكيدها مش متطابقين"; return
+            errorMessage = L("change_password_mismatch"); return
         }
         isLoading = true
         GlowFitAPI.completePasswordReset(email: email, token: fullCode, newPassword: newPassword) { result in

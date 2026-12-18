@@ -9,7 +9,7 @@ struct ContactUsView: View {
     @State private var errorMessage: String? = nil
     @Environment(\.dismiss) var dismiss
 
-    let topics = ["استفسار عام", "مشكلة تقنية", "طلب استرداد", "اقتراح", "أخرى"]
+    let topics = [L("contact_topic_general"), L("contact_topic_technical"), L("contact_topic_refund"), L("contact_topic_suggestion"), L("contact_topic_other")]
 
     var body: some View {
         AccountSheet(title: L("contact_us_title")) {
@@ -96,7 +96,7 @@ struct ContactUsView: View {
             }
             .frame(maxWidth:.infinity)
         }
-        .alert("تم الإرسال ✅", isPresented: $showSuccessAlert) {
+        .alert(L("contact_sent_title"), isPresented: $showSuccessAlert) {
             Button(L("ok_button")) { dismiss() }
         } message: {
             Text(L("contact_success_message"))

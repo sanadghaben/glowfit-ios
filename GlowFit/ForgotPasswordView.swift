@@ -63,10 +63,10 @@ struct ForgotPasswordView: View {
                     }
 
                     ZStack {
-                        PrimaryButton(title: isLoading ? "" : "إرسال رابط الاستعادة", action: {
+                        PrimaryButton(title: isLoading ? "" : L("forgot_password_send"), action: {
                             guard !isLoading else { return }
                             withAnimation {
-                                emailError = (email.isEmpty || !email.contains("@")) ? "يرجى إدخال بريد إلكتروني صحيح" : nil
+                                emailError = (email.isEmpty || !email.contains("@")) ? L("error_invalid_email") : nil
                             }
                             guard emailError == nil else { return }
 
@@ -80,7 +80,7 @@ struct ForgotPasswordView: View {
                                     isLoading = false
                                     switch result {
                                     case .success:
-                                        successMessage = "تم إرسال رمز الاستعادة، تحققي من بريدك"
+                                        successMessage = L("forgot_password_sent")
                                         navigateToReset = true
                                     case .failure(let message):
                                         emailError = message
@@ -99,7 +99,7 @@ struct ForgotPasswordView: View {
                     
                     // Footer
                     Button(action: { presentationMode.wrappedValue.dismiss() }) {
-                        Text("← العودة لتسجيل الدخول")
+                        Text(L("back_to_login"))
                             .font(.custom("Tajawal-Regular", size: 13))
                             .foregroundColor(AuthColors.textSecondary)
                     }

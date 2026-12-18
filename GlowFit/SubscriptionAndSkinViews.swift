@@ -28,9 +28,9 @@ struct SubscriptionManagementView: View {
             // Plans
             VStack(alignment:.leading,spacing:12) {
                 Text(L("sub_plans_title")).font(.custom("Tajawal-Bold",size:15)).foregroundColor(.white)
-                PlanCard(id:"monthly", title:L("sub_plan_monthly_title"), price:"49 ر.س", period:L("sub_period_month"), badge:nil, selected:$selectedPlan)
-                PlanCard(id:"yearly",  title:L("sub_plan_yearly_title"), price:"399 ر.س", period:L("sub_period_year"), badge:L("sub_badge_save"), selected:$selectedPlan)
-                PlanCard(id:"lifetime",title:L("sub_plan_lifetime_title"), price:"999 ر.س", period:L("sub_period_once"), badge:L("sub_badge_best_value"), selected:$selectedPlan)
+                PlanCard(id:"monthly", title:L("sub_plan_monthly_title"), price:String(format: L("cart_price_format"), 49), period:L("sub_period_month"), badge:nil, selected:$selectedPlan)
+                PlanCard(id:"yearly",  title:L("sub_plan_yearly_title"), price:String(format: L("cart_price_format"), 399), period:L("sub_period_year"), badge:L("sub_badge_save"), selected:$selectedPlan)
+                PlanCard(id:"lifetime",title:L("sub_plan_lifetime_title"), price:String(format: L("cart_price_format"), 999), period:L("sub_period_once"), badge:L("sub_badge_best_value"), selected:$selectedPlan)
             }
 
             // Features list
@@ -123,9 +123,9 @@ struct SkinTypeUpdateView: View {
     ]
 
     private let concernLabels: [String: String] = [
-        "acne": "حب الشباب", "dryness": "جفاف", "oiliness": "زيوت زائدة",
-        "pores": "مسام واسعة", "pigmentation": "تصبغات", "dark_circles": "هالات سوداء",
-        "fine_lines": "خطوط دقيقة", "sensitivity": "حساسية"
+        "acne": L("concern_label_acne"), "dryness": L("concern_dryness"), "oiliness": L("concern_label_oiliness"),
+        "pores": L("concern_label_pores"), "pigmentation": L("concern_pigmentation"), "dark_circles": L("concern_dark_circles"),
+        "fine_lines": L("concern_wrinkles"), "sensitivity": L("concern_label_sensitivity")
     ]
 
     var body: some View {
@@ -160,7 +160,7 @@ struct SkinTypeUpdateView: View {
                 }
 
                 VStack(spacing: 10) {
-                    Text("📸 هاي البيانات مأخوذة من آخر فحص بشرة سويتيه بالذكاء الاصطناعي")
+                    Text(L("skin_profile_source_note"))
                         .font(.custom("Tajawal-Regular", size: 12))
                         .foregroundColor(.white.opacity(0.4))
                         .multilineTextAlignment(.center)

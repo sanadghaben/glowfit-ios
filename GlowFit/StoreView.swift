@@ -201,7 +201,7 @@ struct StoreCategoryBar: View {
                     Button(action: {
                         withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { selected = cat }
                     }) {
-                        Text(cat)
+                        Text(cat == "الكل" ? L("store_category_all") : DataLabels.category(cat))
                             .font(.custom("Tajawal-Bold", size: 13))
                             .foregroundColor(selected == cat ? .white : Color.white.opacity(0.45))
                             .padding(.horizontal, 16)
@@ -267,7 +267,7 @@ struct ProductCard: View {
     }
     var priceText: String {
         guard let price = product.price else { return "—" }
-        return "\(Int(price)) ر.س"
+        return String(format: L("cart_price_format"), Int(price))
     }
 
     var body: some View {
@@ -335,7 +335,7 @@ struct ProductDetailSheet: View {
 
     var priceText: String {
         guard let price = product.price else { return "—" }
-        return "\(Int(price)) ر.س"
+        return String(format: L("cart_price_format"), Int(price))
     }
 
     var body: some View {

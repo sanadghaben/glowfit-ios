@@ -162,7 +162,7 @@ struct OTPView: View {
             switch result {
             case .success:
                 withAnimation {
-                    resendMessage = "تم إرسال رمز جديد ✓"
+                    resendMessage = L("otp_new_code_sent")
                     secondsRemaining = 45
                 }
                 // نخفي رسالة النجاح بعد ثانيتين ونرجّع العدّاد

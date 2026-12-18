@@ -5,10 +5,13 @@ struct HomeView: View {
     @State private var selectedTab: Tab
     @State private var showNotifications = false
     @State private var showStore = false
+    /// التقارير صارت شاشة كاملة فوق التطبيق مع زر رجوع (مش تبويب)، زي فحص المنتج
+    @State private var showReports = false
     @ObservedObject private var notificationRouter = NotificationRouter.shared
 
     init(initialTab: Tab = .home) {
-        _selectedTab = State(initialValue: initialTab)
+        _selectedTab = State(initialValue: initialTab == .reports ? .home : initialTab)
+        _showReports = State(initialValue: initialTab == .reports)
     }
     
     var body: some View {
@@ -32,9 +35,9 @@ struct HomeView: View {
                         .opacity(selectedTab == .scan ? 1 : 0)
                         .allowsHitTesting(selectedTab == .scan)
 
-                    ReportsView()
-                        .opacity(selectedTab == .reports ? 1 : 0)
-                        .allowsHitTesting(selectedTab == .reports)
+                    CommunityView(isActive: selectedTab == .community)
+                        .opacity(selectedTab == .community ? 1 : 0)
+                        .allowsHitTesting(selectedTab == .community)
 
                     RoutineView()
                         .opacity(selectedTab == .routine ? 1 : 0)
@@ -59,14 +62,23 @@ struct HomeView: View {
         .autoLayoutDirection()
         .sheet(isPresented: $showNotifications) { NotificationsView() }
         .sheet(isPresented: $showStore)         { StoreView() }
+        .fullScreenCover(isPresented: $showReports) { ReportsScreen() }
         .onAppear {
             RoutineReminders.requestPermission()
+            GlowFitAPI.recordSignupDeviceIfNeeded()
             if let pending = notificationRouter.pendingTab {
                 selectedTab = pending
                 notificationRouter.pendingTab = nil
             }
         }
-        .onChange(of: selectedTab) { newTab in
+        .onChange(of: selectedTab) { oldTab, newTab in
+            // أي طلب للتقارير (كرت الرئيسية أو إشعار) بيفتحها فوق، والتبويب اللي تحت بضل زي ما هو
+            if newTab == .reports {
+                selectedTab = oldTab == .reports ? .home : oldTab
+                openReports()
+                return
+            }
+            AppAnalytics.screen("tab_\(newTab)")
             if newTab == .profile {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
                     InterstitialAdManager.shared.showIfAppropriate()
@@ -75,10 +87,60 @@ struct HomeView: View {
         }
         .onChange(of: notificationRouter.pendingTab) { newTab in
             if let newTab = newTab {
-                withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { selectedTab = newTab }
                 notificationRouter.pendingTab = nil
+                if newTab == .reports {
+                    // ممكن تكون شاشة الإشعارات لسا عم تتسكّر، فمنستنى شوي قبل ما نفتح التقارير
+                    openReports(delayed: true)
+                    return
+                }
+                showReports = false
+                withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { selectedTab = newTab }
             }
         }
+    }
+}
+
+extension HomeView {
+    /// لو شاشة الإشعارات لسا مسكّرة، منستنى شوي عشان iOS ما بيفتح شاشتين مع بعض
+    fileprivate func openReports(delayed: Bool = false) {
+        if delayed || showNotifications || showStore {
+            showNotifications = false
+            showStore = false
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { showReports = true }
+        } else {
+            showReports = true
+        }
+    }
+}
+
+/// شاشة التقارير كاملة مع زر رجوع فوق
+struct ReportsScreen: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ZStack {
+            AuthColors.background.ignoresSafeArea()
+            VStack(spacing: 0) {
+                HStack {
+                    Button { dismiss() } label: {
+                        Image(systemName: AppLanguage.isArabic ? "chevron.right" : "chevron.left")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundColor(.white)
+                            .frame(width: 44, height: 44)
+                            .background(AuthColors.inputBackground)
+                            .cornerRadius(12)
+                            .overlay(RoundedRectangle(cornerRadius: 12).stroke(AuthColors.inputBorder, lineWidth: 1))
+                    }
+                    .accessibilityLabel(L("ingscan_back"))
+                    Spacer()
+                }
+                .padding(.horizontal, 16).padding(.top, 8)
+
+                ReportsView()
+            }
+        }
+        .autoLayoutDirection()
+        .onAppear { AppAnalytics.screen("reports") }
     }
 }
 
@@ -188,7 +250,7 @@ struct HomeHeaderView: View {
         .onAppear {
             GlowFitAPI.fetchMyProfile { result in
                 if case .success(let profile) = result {
-                    fullName = profile.full_name ?? "بدون اسم"
+                    fullName = profile.full_name ?? L("account_no_name")
                     avatarURL = profile.avatar_url
                 }
             }
@@ -307,6 +369,7 @@ struct SkinScoreCard: View {
 struct QuickActionsView: View {
     @Binding var selectedTab: Tab
     @Binding var showStore: Bool
+    @State private var showIngredientScanner = false
     let columns = [
         GridItem(.flexible(), spacing: 12),
         GridItem(.flexible(), spacing: 12)
@@ -314,12 +377,16 @@ struct QuickActionsView: View {
     
     var body: some View {
         LazyVGrid(columns: columns, spacing: 12) {
+            // ماسح المكونات — أول بطاقة بالصف
+            ActionCardView(icon: "🧴", title: L("ingscan_home_title"), subtitle: L("ingscan_home_subtitle"),
+                           badge: L("ingscan_home_new"), action: { showIngredientScanner = true })
             // ⏸️ "استشارة خبير" و"منتجات مقترحة" مخفيين مؤقتاً — رح نفعّلهم بمرحلة ثانية
             // ActionCardView(icon: "👩‍⚕️", title: "استشارة خبير", subtitle: "تحدثي مع أخصائي", action: {})
             ActionCardView(icon: "📊", title: L("home_action_report_title"), subtitle: L("home_action_report_subtitle"), action: { selectedTab = .reports })
             // ActionCardView(icon: "🛍️", title: "منتجات مقترحة", subtitle: "مناسبة لبشرتك", action: { showStore = true })
             ActionCardView(icon: "📅", title: L("home_action_routine_title"), subtitle: L("home_action_routine_subtitle"), action: { selectedTab = .routine })
         }
+        .fullScreenCover(isPresented: $showIngredientScanner) { IngredientScannerView() }
     }
 }
 
@@ -327,6 +394,7 @@ struct ActionCardView: View {
     let icon: String
     let title: String
     let subtitle: String
+    var badge: String? = nil
     let action: () -> Void
     
     var body: some View {
@@ -353,6 +421,17 @@ struct ActionCardView: View {
                 RoundedRectangle(cornerRadius: 18)
                     .stroke(Color.white.opacity(0.06), lineWidth: 1)
             )
+            .overlay(alignment: .topTrailing) {
+                if let badge {
+                    Text(badge)
+                        .font(.custom("Tajawal-Bold", size: 10))
+                        .foregroundColor(.white)
+                        .padding(.vertical, 2).padding(.horizontal, 7)
+                        .background(AuthColors.primaryPink)
+                        .cornerRadius(6)
+                        .padding(8)
+                }
+            }
         }
     }
 }
@@ -410,8 +489,8 @@ struct DailyRoutineView: View {
                         RoutineItemView(
                             icon: step.icon ?? "✨",
                             iconBgColor: AuthColors.primaryPurple.opacity(0.15),
-                            title: step.title ?? "خطوة",
-                            time: step.products?.name ?? (step.custom_note ?? ""),
+                            title: step.displayTitle ?? L("routine_step_default_name"),
+                            time: step.products?.name ?? (step.displayNote ?? ""),
                             isCompleted: completedIds.contains(step.id)
                         )
                         .onTapGesture { toggle(step.id) }
@@ -516,7 +595,8 @@ struct RoutineItemView: View {
 enum Tab {
     case home
     case scan
-    case reports
+    case reports    // ما إله زر بالتاب بار، بيتفتح من كرت "تقرير مفصّل" بالرئيسية والإشعارات
+    case community
     case routine
     case profile
 }
@@ -541,7 +621,7 @@ struct CustomTabBar: View {
             // Tab Bar Items
             HStack(spacing: 0) {
                 TabBarItem(icon: "house.fill", title: L("tab_home"), tab: .home, selectedTab: $selectedTab)
-                TabBarItem(icon: "chart.bar.fill", title: L("tab_reports"), tab: .reports, selectedTab: $selectedTab)
+                TabBarItem(icon: "person.2.fill", title: L("tab_community"), tab: .community, selectedTab: $selectedTab)
                 
                 // Prominent Center Scan Button
                 VStack(spacing: 4) {

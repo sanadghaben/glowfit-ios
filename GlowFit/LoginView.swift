@@ -36,15 +36,13 @@ struct LoginView: View {
                                 .shadow(color: AuthColors.primaryPurple.opacity(0.15), radius: 20)
                             
                             // Placeholder for Logo
-                            Image(systemName: "sparkles")
-                                .font(.system(size: 40))
-                                .foregroundStyle(
-                                    LinearGradient(colors: [AuthColors.primaryPurple, AuthColors.primaryPink], startPoint: .topLeading, endPoint: .bottomTrailing)
-                                )
+                            Image("GlowFitMark")
+                                .resizable().scaledToFit()
+                                .frame(width: 64, height: 64)
                         }
                         .padding(.bottom, 4)
                         
-                        Text("GlowFit AI")
+                        Text("GlowFit")
                             .font(.custom("Tajawal-Black", size: 28))
                             .fontWeight(.black)
                             .foregroundStyle(

@@ -247,50 +247,46 @@ struct EditField: View {
 }
 
 // MARK: - Notifications Settings
+/// كانت شكل بس ومش محفوظة. هلق فيها مفتاح واحد حقيقي لتذكيرات الروتين،
+/// ووقت التذكير صار بشاشة الروتين (وقت لكل روتين ووقت خاص لأي خطوة).
 struct NotificationsSettingsView: View {
-    @State private var dailyReminder  = true
-    @State private var scanReminder   = true
-    @State private var productUpdates = false
-    @State private var aiInsights     = true
-    @State private var showTimePicker = false
-    @State private var reminderTime   = Date()
+    @State private var remindersOn = RoutineReminderPrefs.enabled
+    @State private var denied = false
+    @Environment(\.dismiss) private var dismiss
 
-    var formattedTime: String {
-        let f = DateFormatter(); f.timeStyle = .short; f.locale = Locale(identifier: "ar")
-        return f.string(from: reminderTime)
-    }
     var body: some View {
         AccountSheet(title: L("notif_settings_title")) {
+            if denied { NotificationsOffBanner() }
             VStack(spacing: 0) {
-                NotifToggleRow(icon: "sun.max.fill", iconColor: .orange,  title: L("notif_pref_daily_title"), subtitle: L("notif_pref_daily_sub"), isOn: $dailyReminder)
-                Divider().background(Color.white.opacity(0.05))
-                NotifToggleRow(icon: "camera.fill",  iconColor: .purple,  title: L("notif_pref_scan_title"), subtitle: L("notif_pref_scan_sub"), isOn: $scanReminder)
-                Divider().background(Color.white.opacity(0.05))
-                NotifToggleRow(icon: "sparkles",     iconColor: .pink,    title: L("notif_pref_ai_title"), subtitle: L("notif_pref_ai_sub"), isOn: $aiInsights)
-                Divider().background(Color.white.opacity(0.05))
-                NotifToggleRow(icon: "bag.fill",     iconColor: .blue,    title: L("notif_pref_products_title"), subtitle: L("notif_pref_products_sub"), isOn: $productUpdates)
+                NotifToggleRow(icon: "bell.fill", iconColor: .orange, title: L("notif_pref_daily_title"),
+                               subtitle: L("notif_pref_daily_sub"), isOn: $remindersOn)
             }
             .background(Color.white.opacity(0.03)).cornerRadius(16)
             .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.white.opacity(0.06), lineWidth: 1))
 
-            VStack(alignment: .leading, spacing: 12) {
-                Text(L("notif_reminder_time")).font(.custom("Tajawal-Bold", size: 15)).foregroundColor(.white)
-                Button(action: { showTimePicker.toggle() }) {
-                    HStack {
-                        Image(systemName: "clock.fill").foregroundColor(AuthColors.primaryPurple)
-                        Text(formattedTime).font(.custom("Tajawal-Medium", size: 15)).foregroundColor(.white)
-                        Spacer()
-                        Text(L("notif_change")).font(.custom("Tajawal-Bold", size: 13)).foregroundColor(AuthColors.primaryPurple)
-                    }
-                    .padding(16).background(Color.white.opacity(0.03)).cornerRadius(14)
-                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.white.opacity(0.06), lineWidth: 1))
+            Text(L("notif_settings_times_hint"))
+                .font(.custom("Tajawal-Regular", size: 13)).foregroundColor(AuthColors.textSecondary)
+
+            Button {
+                dismiss()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { NotificationRouter.shared.pendingTab = .routine }
+            } label: {
+                HStack {
+                    Image(systemName: "clock.fill").foregroundColor(AuthColors.lilac)
+                    Text(L("notif_settings_open_routine")).font(.custom("Tajawal-Medium", size: 15)).foregroundColor(.white)
+                    Spacer()
+                    Image(systemName: AppLanguage.isArabic ? "chevron.left" : "chevron.right").foregroundColor(AuthColors.textMuted)
                 }
-                if showTimePicker {
-                    DatePicker("", selection: $reminderTime, displayedComponents: .hourAndMinute)
-                        .datePickerStyle(.wheel).labelsHidden().colorScheme(.dark)
-                        .frame(maxWidth: .infinity)
-                }
+                .padding(.horizontal, 16).frame(minHeight: 52)
+                .background(Color.white.opacity(0.03)).cornerRadius(14)
+                .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.white.opacity(0.06), lineWidth: 1))
             }
+        }
+        .onAppear { RoutineReminders.checkDenied { denied = $0 } }
+        .onChange(of: remindersOn) { on in
+            RoutineReminderPrefs.enabled = on
+            if on { RoutineReminders.requestPermission() }
+            GlowFitAPI.getMyRoutines { routines, steps in RoutineReminders.syncAll(with: steps, routines: routines) }
         }
     }
 }
@@ -306,7 +302,7 @@ struct NotifToggleRow: View {
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.custom("Tajawal-Medium", size: 14)).foregroundColor(.white)
-                Text(subtitle).font(.custom("Tajawal-Regular", size: 12)).foregroundColor(Color.white.opacity(0.4))
+                Text(subtitle).font(.custom("Tajawal-Regular", size: 12)).foregroundColor(AuthColors.textSecondary)
             }
             Spacer()
             Toggle("", isOn: $isOn).tint(AuthColors.primaryPurple).labelsHidden()

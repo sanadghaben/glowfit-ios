@@ -5,6 +5,9 @@ import Foundation
 enum AppStrings {
 
     static let ar: [String: String] = [
+        "login_with_apple": "كمّلي مع Apple",
+        "login_with_google": "كمّلي مع Google",
+        "login_or_email": "أو بالإيميل",
         "home_open_report": "شوفي التقرير",
         "home_start_scan": "ابدئي الفحص",
         "home_action_report_subtitle_new": "نتيجتك وتطوّرها",
@@ -699,6 +702,9 @@ enum AppStrings {
     ]
 
     static let en: [String: String] = [
+        "login_with_apple": "Continue with Apple",
+        "login_with_google": "Continue with Google",
+        "login_or_email": "or with email",
         "home_open_report": "See the report",
         "home_start_scan": "Start your scan",
         "home_action_report_subtitle_new": "Your score and progress",

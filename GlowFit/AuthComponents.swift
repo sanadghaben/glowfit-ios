@@ -250,3 +250,27 @@ extension View {
         modifier(AuthCardModifier())
     }
 }
+
+/// زر دخول كبير (Apple أو Google) بعرض الشاشة
+struct BigSocialButton: View {
+    let title: String
+    var systemImage: String? = nil
+    var text: String? = nil
+    let filled: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                if let systemImage { Image(systemName: systemImage).font(.system(size: 19, weight: .semibold)) }
+                if let text { Text(text).font(.system(size: 19, weight: .bold)) }
+                Text(title).font(.custom("Tajawal-Bold", size: 16))
+            }
+            .foregroundColor(filled ? .black : .white)
+            .frame(maxWidth: .infinity, minHeight: 54)
+            .background(filled ? Color.white : Color.white.opacity(0.06))
+            .cornerRadius(16)
+            .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.white.opacity(filled ? 0 : 0.15), lineWidth: 1))
+        }
+    }
+}

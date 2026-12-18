@@ -43,7 +43,9 @@ struct ReportsView: View {
                         ReportsMetricsGrid(latest: scans[0], visibleMetrics: selectedMetrics)
                         WeeklyProgressChart(scans: filteredScans)
                         ReportHistorySection(scans: filteredScans, selectedReport: $selectedReport)
-                        Color.clear.frame(height: 100)
+                        // بانر بآخر الصفحة بس (بيختفي للمشتركات)
+                        PremiumAwareBannerAd(adUnitID: PremiumAwareBannerAd.productionBannerAdUnitID)
+                        Color.clear.frame(height: 40)
                     }
                     .padding(.horizontal, 20)
                     .padding(.top, 10)

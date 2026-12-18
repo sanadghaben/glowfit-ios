@@ -49,10 +49,7 @@ struct HomeView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                // بانر إعلاني ثابت فوق شريط التبويبات — موجود بكل شاشات التطبيق الرئيسية
-                // وبيختفي تلقائياً لو المستخدمة مشتركة Premium
-                PremiumAwareBannerAd(adUnitID: PremiumAwareBannerAd.productionBannerAdUnitID)
-                
+                // البانر انشال من فوق شريط التبويبات (التصميم النهائي): صار بآخر التقارير ونتيجة فحص المنتج
                 // Custom Tab Bar
                 CustomTabBar(selectedTab: $selectedTab)
             }
@@ -79,11 +76,6 @@ struct HomeView: View {
                 return
             }
             AppAnalytics.screen("tab_\(newTab)")
-            if newTab == .profile {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
-                    InterstitialAdManager.shared.showIfAppropriate()
-                }
-            }
         }
         .onChange(of: notificationRouter.pendingTab) { newTab in
             if let newTab = newTab {

@@ -375,8 +375,6 @@ private struct ScannerReviewStep: View {
             VStack(spacing: 8) {
                 GradientButton(title: L("ingscan_analyze"), icon: "sparkles", action: onAnalyze)
                     .disabled(ingredients.isEmpty).opacity(ingredients.isEmpty ? 0.5 : 1)
-                // بانر (مكان الإعلان): مرتبط بنفس مكوّن التطبيق وبيختفي للمشتركات
-                PremiumAwareBannerAd(adUnitID: PremiumAwareBannerAd.productionBannerAdUnitID)
             }
             .padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 12)
         }
@@ -516,10 +514,11 @@ private struct ScannerResultStep: View {
                         .foregroundColor(AuthColors.textSecondary).multilineTextAlignment(.center).padding(.top, 4)
 
                     GradientButton(title: L("ingscan_new"), icon: "camera.viewfinder", action: onNew).padding(.top, 6)
+                    // بانر بآخر صفحة النتيجة (مش ثابت تحت)
+                    PremiumAwareBannerAd(adUnitID: PremiumAwareBannerAd.productionBannerAdUnitID).padding(.top, 8)
                 }
                 .padding(.horizontal, 20).padding(.bottom, 16)
             }
-            PremiumAwareBannerAd(adUnitID: PremiumAwareBannerAd.productionBannerAdUnitID).padding(.bottom, 8)
         }
     }
 

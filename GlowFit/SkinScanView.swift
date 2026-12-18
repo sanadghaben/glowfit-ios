@@ -251,6 +251,8 @@ struct SkinScanView: View {
                     } else {
                         isPremium = false
                     }
+                    // البانر ما عاد بالرئيسية، فمنبلّغ مدير الإعلان البيني بالاشتراك من هون
+                    InterstitialAdManager.shared.updatePremiumStatus(isPremium ?? false)
                 }
             }
         }
@@ -272,7 +274,10 @@ struct SkinScanView: View {
             guard let newItem = newItem else { return }
             Task { await handleSelectedPhoto(newItem) }
         }
-        .sheet(item: $scanResult) { result in
+        .sheet(item: $scanResult, onDismiss: {
+            // الإعلان بملء الشاشة بعد ما تسكّر النتيجة (مع حد 10 دقايق وبدون أول يوم)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { InterstitialAdManager.shared.showIfAppropriate() }
+        }) { result in
             SkinScanResultView(result: result, onDismiss: { scanResult = nil })
         }
         .fullScreenCover(isPresented: $showCamera, onDismiss: {

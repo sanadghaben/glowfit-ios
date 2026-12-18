@@ -194,10 +194,10 @@ struct CommunityView: View {
                         Text(f.label)
                             .font(.custom("Tajawal-Bold", size: 13))
                             .foregroundColor(on ? .white : CommunityColors.body)
-                            .padding(.horizontal, 16).frame(minHeight: 36)
-                            .background(on ? AuthColors.primaryPink : CommunityColors.card)
+                            .padding(.horizontal, 16).frame(minHeight: 44)
+                            .background(on ? AuthColors.primaryPurple.opacity(0.35) : CommunityColors.card)
                             .clipShape(Capsule())
-                            .overlay(Capsule().stroke(on ? AuthColors.primaryPink : CommunityColors.border, lineWidth: 1))
+                            .overlay(Capsule().stroke(on ? AuthColors.primaryPurple.opacity(0.7) : CommunityColors.border, lineWidth: 1))
                     }
                 }
             }
@@ -297,8 +297,8 @@ struct CommunityPostCard: View {
                     }
                     Text(post.title).font(.custom("Tajawal-Bold", size: 16)).foregroundColor(CommunityColors.text)
                         .multilineTextAlignment(.leading)
-                    Text(post.body).font(.custom("Tajawal-Regular", size: 13)).foregroundColor(CommunityColors.body)
-                        .lineSpacing(4).lineLimit(3).multilineTextAlignment(.leading)
+                    Text(post.body).font(.custom("Tajawal-Regular", size: 15)).foregroundColor(CommunityColors.text.opacity(0.92))
+                        .lineSpacing(5).lineLimit(3).multilineTextAlignment(.leading)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }

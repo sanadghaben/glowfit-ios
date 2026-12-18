@@ -119,7 +119,7 @@ struct SkinScanView: View {
                             }
                         }) {
                             HStack(spacing: 8) {
-                                Text("✨")
+                                Image(systemName: "clock.arrow.circlepath")
                                 Text(L("scan_view_last_result"))
                                     .font(.custom("Tajawal-Bold", size: 13))
                             }
@@ -131,11 +131,22 @@ struct SkinScanView: View {
                     }
 
                     if let errorMessage = errorMessage {
-                        Text(errorMessage)
-                            .font(.custom("Tajawal-Medium", size: 13))
-                            .foregroundColor(Color(red: 248/255, green: 113/255, blue: 113/255))
-                            .multilineTextAlignment(.center)
-                            .padding(.horizontal, 30)
+                        // لما يفشل: سبب واضح ونصايح وزر «جرّبي مرة ثانية»
+                        VStack(alignment: .leading, spacing: 8) {
+                            Label(errorMessage, systemImage: "exclamationmark.circle.fill")
+                                .font(.custom("Tajawal-Bold", size: 14)).foregroundColor(AuthColors.danger)
+                            Text(L("scan_error_tips"))
+                                .font(.custom("Tajawal-Regular", size: 13)).foregroundColor(.white.opacity(0.75))
+                            Button(L("scan_try_again")) {
+                                self.errorMessage = nil
+                                if CameraAvailability.isAvailable { openAfterAdIfNeeded { showCamera = true } }
+                            }
+                            .font(.custom("Tajawal-Bold", size: 14)).foregroundColor(AuthColors.lilac)
+                            .frame(minHeight: 44)
+                        }
+                        .padding(14)
+                        .background(AuthColors.danger.opacity(0.1)).cornerRadius(14)
+                        .padding(.horizontal, 24)
                     } else {
                         Text(L("scan_lighting_tip"))
                             .font(.custom("Tajawal-Regular", size: 12))
@@ -224,8 +235,8 @@ struct SkinScanView: View {
                                 .rotationEffect(Angle(degrees: isScanning ? 360 : 0))
                                 .animation(Animation.linear(duration: 1.5).repeatForever(autoreverses: false), value: isScanning)
                             
-                            Text("✨")
-                                .font(.system(size: 40))
+                            Image(systemName: "sparkles")
+                                .font(.system(size: 36)).foregroundColor(AuthColors.lilac)
                         }
                         
                         Text(L("scan_analyzing"))
@@ -276,6 +287,7 @@ struct SkinScanView: View {
         }
         .sheet(item: $scanResult, onDismiss: {
             // الإعلان بملء الشاشة بعد ما تسكّر النتيجة (مع حد 10 دقايق وبدون أول يوم)
+            if SkinScanResultView.skipAdOnce { SkinScanResultView.skipAdOnce = false; return }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { InterstitialAdManager.shared.showIfAppropriate() }
         }) { result in
             SkinScanResultView(result: result, onDismiss: { scanResult = nil })
@@ -443,229 +455,278 @@ struct SkinScanView: View {
     }
 }
 
-// MARK: - نتيجة الفحص
+// MARK: - نتيجة الفحص (التصميم النهائي)
 struct SkinScanResultView: View {
     let result: GlowFitAPI.SkinScanResult
     let onDismiss: () -> Void
+    @State private var suggestionAdded = false
+    @State private var addingSuggestion = false
+
+    private let good = AuthColors.success
+    private let watch = AuthColors.warning
+
+    /// «أهم إشي هلأ»: أول مشكلة واضحة وحلها، وإلا أول نصيحة
+    private var topPriority: (title: String, body: String?)? {
+        if let p = result.problems_and_solutions?.first, let problem = p.problem { return (problem, p.solution) }
+        if let tip = result.recommendations?.first { return (tip, nil) }
+        return nil
+    }
+
+    private var tags: [String] { result.concern_tags ?? result.concerns ?? [] }
+
+    /// اقتراح خطوة للروتين حسب أهم مشكلة
+    private var suggestion: (key: String, icon: String, evening: Bool)? {
+        let map: [String: (String, String, Bool)] = [
+            "dryness": ("step_preset_moisturizer", "🧴", false),
+            "acne": ("step_preset_serum", "✨", true),
+            "oiliness": ("step_preset_toner", "💧", false),
+            "pores": ("step_preset_toner", "💧", true),
+            "pigmentation": ("step_preset_sunscreen", "☀️", false),
+            "dark_circles": ("step_preset_eye_cream", "👁️", true),
+            "fine_lines": ("step_preset_eye_cream", "👁️", true),
+            "sensitivity": ("step_preset_moisturizer", "🧴", true),
+        ]
+        for t in tags { if let m = map[t] { return (m.0, m.1, m.2) } }
+        return nil
+    }
+
+    /// المتجر مخفي: بدل الأسعار منعرض المكونات اللي بتناسبها
+    private var ingredients: [String] {
+        var seen = Set<String>(); var out: [String] = []
+        for p in result.recommended_products ?? [] {
+            if let k = p.key_ingredient?.trimmingCharacters(in: .whitespaces), !k.isEmpty, seen.insert(k).inserted { out.append(k) }
+        }
+        return out
+    }
 
     var body: some View {
         ZStack {
             AuthColors.background.ignoresSafeArea()
             ScrollView {
-                VStack(spacing: 24) {
-                    Text("✨")
-                        .font(.system(size: 50))
-                        .padding(.top, 20)
+                VStack(spacing: 20) {
+                    HStack {
+                        Spacer()
+                        Button(action: onDismiss) {
+                            Image(systemName: "xmark").font(.system(size: 15, weight: .semibold)).foregroundColor(.white)
+                                .frame(width: 44, height: 44).background(Color.white.opacity(0.06)).clipShape(Circle())
+                        }
+                        .accessibilityLabel(L("scan_done"))
+                    }
+                    .padding(.horizontal, 20).padding(.top, 12)
 
                     Text(L("scan_result_title"))
-                        .font(.custom("Tajawal-Bold", size: 22))
-                        .foregroundColor(.white)
+                        .font(.custom("Tajawal-Bold", size: 22)).foregroundColor(.white)
 
+                    // النتيجة مخفية إذا ما في رقم (ما بنكتب 0 من 100)
                     if let score = result.skin_health_score {
                         ZStack {
-                            Circle()
-                                .stroke(Color.white.opacity(0.1), lineWidth: 10)
-                                .frame(width: 120, height: 120)
-                            Circle()
-                                .trim(from: 0, to: CGFloat(score) / 100)
-                                .stroke(
-                                    LinearGradient(colors: [AuthColors.primaryPurple, AuthColors.primaryPink], startPoint: .topLeading, endPoint: .bottomTrailing),
-                                    style: StrokeStyle(lineWidth: 10, lineCap: .round)
-                                )
-                                .frame(width: 120, height: 120)
+                            Circle().stroke(Color.white.opacity(0.1), lineWidth: 10)
+                            Circle().trim(from: 0, to: CGFloat(score) / 100)
+                                .stroke(LinearGradient(colors: [AuthColors.primaryPurple, AuthColors.primaryPink], startPoint: .topLeading, endPoint: .bottomTrailing),
+                                        style: StrokeStyle(lineWidth: 10, lineCap: .round))
                                 .rotationEffect(.degrees(-90))
                             VStack(spacing: 2) {
-                                Text("\(score)")
-                                    .font(.custom("Tajawal-Bold", size: 32))
-                                    .foregroundColor(.white)
-                                Text(L("scan_out_of_100"))
-                                    .font(.custom("Tajawal-Regular", size: 12))
-                                    .foregroundColor(.white.opacity(0.5))
+                                Text("\(score)").font(.custom("Tajawal-Bold", size: 34)).foregroundColor(.white)
+                                Text(L("scan_out_of_100")).font(.custom("Tajawal-Regular", size: 12)).foregroundColor(AuthColors.textSecondary)
                             }
                         }
-                        Text(L("scan_health_score"))
-                            .font(.custom("Tajawal-Medium", size: 13))
-                            .foregroundColor(.white.opacity(0.6))
+                        .frame(width: 124, height: 124)
 
-                        if let comparison = result.comparison {
-                            if comparison.has_previous, let change = comparison.score_change {
-                                HStack(spacing: 6) {
-                                    Image(systemName: change > 0 ? "arrow.up.circle.fill" : (change < 0 ? "arrow.down.circle.fill" : "equal.circle.fill"))
-                                        .foregroundColor(change > 0 ? Color(red: 0.29, green: 0.87, blue: 0.50) : (change < 0 ? Color(red: 0.97, green: 0.44, blue: 0.44) : .white.opacity(0.4)))
-                                    Text(change > 0 ? String(format: L("scan_improved"), change) : (change < 0 ? String(format: L("scan_declined"), change) : L("scan_no_change")))
-                                        .font(.custom("Tajawal-Medium", size: 12))
-                                        .foregroundColor(.white.opacity(0.7))
-                                }
-                                .padding(.horizontal, 14).padding(.vertical, 7)
-                                .background(Color.white.opacity(0.06))
-                                .cornerRadius(14)
-                            } else {
-                                Text(L("scan_first_scan_note"))
-                                    .font(.custom("Tajawal-Medium", size: 12))
-                                    .foregroundColor(.white.opacity(0.5))
-                                    .multilineTextAlignment(.center)
-                                    .padding(.horizontal, 20)
-                            }
+                        if let c = result.comparison, c.has_previous, let change = c.score_change, change != 0 {
+                            Text(change > 0 ? String(format: L("scan_improved_points"), change) : String(format: L("scan_worse_points"), -change))
+                                .font(.custom("Tajawal-Bold", size: 13))
+                                .foregroundColor(change > 0 ? good : AuthColors.danger)
+                                .padding(.horizontal, 12).padding(.vertical, 6)
+                                .background((change > 0 ? good : AuthColors.danger).opacity(0.12)).cornerRadius(10)
                         }
                     }
 
-                    if let type = result.type_skin {
-                        Text(DataLabels.skinType(type))
-                            .font(.custom("Tajawal-Bold", size: 18))
-                            .foregroundColor(AuthColors.primaryPink)
-                            .padding(.horizontal, 20).padding(.vertical, 8)
-                            .background(Color.white.opacity(0.08))
-                            .cornerRadius(20)
-                    }
-
-                    if let age = result.estimated_age {
-                        Text(String(format: L("scan_approx_age"), age))
-                            .font(.custom("Tajawal-Medium", size: 13))
-                            .foregroundColor(.white.opacity(0.6))
+                    HStack(spacing: 8) {
+                        if let type = result.type_skin { pill(DataLabels.skinType(type)) }
+                        if let age = result.estimated_age { pill(String(format: L("scan_approx_age"), age)) }
                     }
 
                     if let summary = result.summary_text {
-                        Text(summary)
-                            .font(.custom("Tajawal-Regular", size: 14))
-                            .foregroundColor(.white.opacity(0.8))
-                            .multilineTextAlignment(.center)
-                            .padding(.horizontal, 30)
+                        Text(summary).font(.custom("Tajawal-Regular", size: 15)).foregroundColor(.white.opacity(0.85))
+                            .multilineTextAlignment(.center).padding(.horizontal, 28)
                     }
 
-                    VStack(spacing: 14) {
-                        metricRow("💧 \(L("metric_moisture"))", result.moisture_level != nil ? "\(result.moisture_level!)%" : nil)
-                        metricRow("🕳 \(L("metric_pores"))", DataLabels.scanValue(result.pores_condition))
-                        metricRow("👁 \(L("metric_dark_circles"))", result.dark_circles_percentage != nil ? "\(result.dark_circles_percentage!)%" : nil)
-                        metricRow("🟤 \(L("metric_pigmentation"))", DataLabels.scanValue(result.pigmentation))
-                        metricRow("✨ \(L("metric_sensitivity"))", DataLabels.scanValue(result.sensitivity))
-                        metricRow("🔴 \(L("metric_acne_percent"))", result.acne_percentage != nil ? "\(result.acne_percentage!)%" : nil)
-                        metricRow("〰️ \(L("metric_fine_lines"))", result.fine_lines_percentage != nil ? "\(result.fine_lines_percentage!)%" : nil)
+                    if let top = topPriority {
+                        card {
+                            Label(L("scan_top_priority"), systemImage: "target")
+                                .font(.custom("Tajawal-Bold", size: 15)).foregroundColor(AuthColors.lilac)
+                            Text(top.title).font(.custom("Tajawal-Bold", size: 15)).foregroundColor(.white)
+                            if let b = top.body {
+                                Text(b).font(.custom("Tajawal-Regular", size: 14)).foregroundColor(AuthColors.textSecondary)
+                            }
+                            if let s = suggestion {
+                                Button(action: { addSuggestion(s) }) {
+                                    HStack(spacing: 8) {
+                                        Image(systemName: suggestionAdded ? "checkmark.circle.fill" : "plus.circle.fill")
+                                        Text(suggestionAdded ? L("scan_step_added")
+                                             : String(format: L("scan_add_step_to_routine"), L(s.key), s.evening ? L("step_target_evening") : L("step_target_morning")))
+                                            .font(.custom("Tajawal-Bold", size: 14))
+                                            .multilineTextAlignment(.leading)
+                                        Spacer()
+                                        if addingSuggestion { ProgressView().tint(.white) }
+                                    }
+                                    .foregroundColor(suggestionAdded ? good : .white)
+                                    .padding(.horizontal, 14).frame(minHeight: 48)
+                                    .background(AuthColors.primaryPurple.opacity(0.25)).cornerRadius(12)
+                                }
+                                .disabled(suggestionAdded || addingSuggestion)
+                            }
+                        }
                     }
-                    .padding(20)
-                    .background(Color.white.opacity(0.04))
-                    .cornerRadius(20)
-                    .padding(.horizontal, 20)
 
-                    if let problems = result.problems_and_solutions, !problems.isEmpty {
-                        VStack(alignment: .trailing, spacing: 16) {
+                    card {
+                        metricRow("drop.fill", L("metric_moisture"), result.moisture_level.map { "\($0)%" }, good: result.moisture_level.map { $0 >= 50 })
+                        metricRow("circle.dotted", L("metric_pores"), DataLabels.scanValue(result.pores_condition), good: nil)
+                        metricRow("eye", L("metric_dark_circles"), result.dark_circles_percentage.map { "\($0)%" }, good: result.dark_circles_percentage.map { $0 <= 30 })
+                        metricRow("circle.lefthalf.filled", L("metric_pigmentation"), DataLabels.scanValue(result.pigmentation), good: nil)
+                        metricRow("sparkle", L("metric_sensitivity"), DataLabels.scanValue(result.sensitivity), good: nil)
+                        metricRow("circle.fill", L("metric_acne_percent"), result.acne_percentage.map { "\($0)%" }, good: result.acne_percentage.map { $0 <= 30 })
+                        metricRow("water.waves", L("metric_fine_lines"), result.fine_lines_percentage.map { "\($0)%" }, good: result.fine_lines_percentage.map { $0 <= 30 })
+                    }
+
+                    if let problems = result.problems_and_solutions, problems.count > 1 {
+                        card {
                             Text(L("scan_problems_solutions")).font(.custom("Tajawal-Bold", size: 15)).foregroundColor(.white)
-                            ForEach(Array(problems.enumerated()), id: \.offset) { _, item in
-                                VStack(alignment: .trailing, spacing: 6) {
-                                    if let problem = item.problem {
-                                        Text(problem)
-                                            .font(.custom("Tajawal-Bold", size: 13))
-                                            .foregroundColor(.white.opacity(0.9))
-                                    }
-                                    if let solution = item.solution {
-                                        Text(solution)
-                                            .font(.custom("Tajawal-Regular", size: 12))
-                                            .foregroundColor(.white.opacity(0.6))
-                                    }
+                            ForEach(Array(problems.dropFirst().enumerated()), id: \.offset) { _, item in
+                                VStack(alignment: .leading, spacing: 5) {
+                                    if let p = item.problem { Text(p).font(.custom("Tajawal-Bold", size: 14)).foregroundColor(.white) }
+                                    if let s = item.solution { Text(s).font(.custom("Tajawal-Regular", size: 13)).foregroundColor(AuthColors.textSecondary) }
                                     if let source = item.source {
-                                        if let linkString = item.link, let url = URL(string: linkString) {
+                                        if let link = item.link, let url = URL(string: link) {
                                             Link(destination: url) {
-                                                HStack(spacing: 4) {
-                                                    Image(systemName: "link")
-                                                        .font(.system(size: 10))
-                                                    Text(L("scan_source") + source)
-                                                        .font(.custom("Tajawal-Regular", size: 12))
-                                                        .underline()
-                                                }
+                                                Label(L("scan_source") + source, systemImage: "link").font(.custom("Tajawal-Regular", size: 12)).underline()
                                             }
-                                            .foregroundColor(AuthColors.primaryPink.opacity(0.8))
+                                            .foregroundColor(AuthColors.lilac)
                                         } else {
-                                            Text(L("scan_source") + source)
-                                                .font(.custom("Tajawal-Regular", size: 12))
-                                                .foregroundColor(.white.opacity(0.6))
+                                            Text(L("scan_source") + source).font(.custom("Tajawal-Regular", size: 12)).foregroundColor(AuthColors.textMuted)
                                         }
                                     }
                                 }
-                                .frame(maxWidth: .infinity, alignment: .trailing)
-                                .padding(.bottom, 6)
+                                .frame(maxWidth: .infinity, alignment: .leading)
                             }
                         }
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                        .padding(20).background(Color.white.opacity(0.04)).cornerRadius(20)
-                        .padding(.horizontal, 20)
                     }
 
-                    if let concerns = result.concerns, !concerns.isEmpty {
-                        VStack(alignment: .trailing, spacing: 10) {
-                            Text(L("scan_detected_problems")).font(.custom("Tajawal-Bold", size: 15)).foregroundColor(.white)
-                            ForEach(concerns, id: \.self) { c in
-                                Text("• " + c).font(.custom("Tajawal-Regular", size: 13)).foregroundColor(.white.opacity(0.7))
-                            }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                        .padding(20).background(Color.white.opacity(0.04)).cornerRadius(20)
-                        .padding(.horizontal, 20)
-                    }
-
-                    if let tips = result.recommendations, !tips.isEmpty {
-                        VStack(alignment: .trailing, spacing: 10) {
+                    if let tips = result.recommendations, tips.count > (topPriority?.body == nil ? 1 : 0) {
+                        card {
                             Text(L("scan_recommendations")).font(.custom("Tajawal-Bold", size: 15)).foregroundColor(.white)
-                            ForEach(tips, id: \.self) { t in
-                                Text("💡 " + t).font(.custom("Tajawal-Regular", size: 13)).foregroundColor(.white.opacity(0.7))
-                            }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                        .padding(20).background(Color.white.opacity(0.04)).cornerRadius(20)
-                        .padding(.horizontal, 20)
-                    }
-
-                    if let products = result.recommended_products, !products.isEmpty {
-                        VStack(alignment: .trailing, spacing: 14) {
-                            Text(L("scan_suggested_products")).font(.custom("Tajawal-Bold", size: 15)).foregroundColor(.white)
-                            ForEach(products) { product in
-                                HStack(spacing: 12) {
-                                    VStack(alignment: .trailing, spacing: 4) {
-                                        Text(product.name ?? "").font(.custom("Tajawal-Bold", size: 13)).foregroundColor(.white)
-                                        if let ingredient = product.key_ingredient {
-                                            Text(ingredient).font(.custom("Tajawal-Regular", size: 12)).foregroundColor(.white.opacity(0.5))
-                                        }
-                                    }
-                                    Spacer()
-                                    if let price = product.price {
-                                        Text(String(format: L("scan_price_format"), Int(price)))
-                                            .font(.custom("Tajawal-Bold", size: 13))
-                                            .foregroundColor(AuthColors.primaryPink)
-                                    }
+                            ForEach(tips.dropFirst(topPriority?.body == nil ? 1 : 0), id: \.self) { t in
+                                HStack(alignment: .top, spacing: 8) {
+                                    Image(systemName: "checkmark.circle").foregroundColor(AuthColors.lilac).font(.system(size: 14))
+                                    Text(t).font(.custom("Tajawal-Regular", size: 14)).foregroundColor(.white.opacity(0.8))
                                 }
-                                .padding(14)
-                                .background(Color.white.opacity(0.05))
-                                .cornerRadius(14)
                             }
                         }
-                        .padding(20).background(Color.white.opacity(0.04)).cornerRadius(20)
-                        .padding(.horizontal, 20)
                     }
 
-                    Button(action: onDismiss) {
-                        Text(L("scan_done"))
-                            .font(.custom("Tajawal-Bold", size: 16))
-                            .foregroundColor(.white)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 16)
-                            .background(LinearGradient(colors: [AuthColors.primaryPurple, AuthColors.primaryPink], startPoint: .leading, endPoint: .trailing))
-                            .cornerRadius(16)
+                    if !ingredients.isEmpty {
+                        card {
+                            Text(L("scan_matching_ingredients")).font(.custom("Tajawal-Bold", size: 15)).foregroundColor(.white)
+                            FlowChips(items: ingredients)
+                        }
                     }
-                    .padding(.horizontal, 20)
-                    .padding(.top, 10)
-                    .padding(.bottom, 30)
+
+                    Text(L("scan_disclaimer"))
+                        .font(.custom("Tajawal-Regular", size: 12)).foregroundColor(AuthColors.textMuted)
+                        .multilineTextAlignment(.center).padding(.horizontal, 30)
+
+                    VStack(spacing: 10) {
+                        SheetPrimaryButton(title: L("scan_see_routine")) { go(.routine) }
+                        HStack(spacing: 10) {
+                            secondaryButton(L("report_before_after")) { go(.reports, compare: true) }
+                            secondaryButton(L("scan_full_report")) { go(.reports) }
+                        }
+                    }
+                    .padding(.horizontal, 20).padding(.bottom, 30)
                 }
             }
         }
         .autoLayoutDirection()
     }
 
+    /// بدها تكمّل لشاشة ثانية: ما منقطع عليها بإعلان هالمرة
+    static var skipAdOnce = false
+
+    private func go(_ tab: Tab, compare: Bool = false) {
+        Self.skipAdOnce = true
+        ReportsView.openCompareOnAppear = compare
+        onDismiss()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { NotificationRouter.shared.pendingTab = tab }
+    }
+
+    private func addSuggestion(_ s: (key: String, icon: String, evening: Bool)) {
+        addingSuggestion = true
+        GlowFitAPI.getMyRoutines { routines, steps in
+            let tod = s.evening ? "evening" : "morning"
+            guard let rid = routines.first(where: { $0.time_of_day == tod })?.id else { addingSuggestion = false; return }
+            let order = (steps.filter { $0.routine_id == rid }.compactMap { $0.step_order }.max() ?? -1) + 1
+            GlowFitAPI.addCustomStep(routineId: rid, title: L(s.key), icon: s.icon, note: "", reminderTime: nil, order: order) { ok in
+                addingSuggestion = false
+                suggestionAdded = ok
+            }
+        }
+    }
+
+    private func pill(_ text: String) -> some View {
+        Text(text).font(.custom("Tajawal-Bold", size: 14)).foregroundColor(.white)
+            .padding(.horizontal, 14).padding(.vertical, 7)
+            .background(Color.white.opacity(0.08)).cornerRadius(16)
+    }
+
+    private func secondaryButton(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).font(.custom("Tajawal-Bold", size: 14)).foregroundColor(.white)
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .background(Color.white.opacity(0.07)).cornerRadius(14)
+                .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.white.opacity(0.12), lineWidth: 1))
+        }
+    }
+
     @ViewBuilder
-    private func metricRow(_ label: String, _ value: String?) -> some View {
-        HStack {
-            Text(label).font(.custom("Tajawal-Medium", size: 13)).foregroundColor(.white.opacity(0.7))
+    private func card<C: View>(@ViewBuilder _ content: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: 12) { content() }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(18).background(Color.white.opacity(0.04)).cornerRadius(20)
+            .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.white.opacity(0.06), lineWidth: 1))
+            .padding(.horizontal, 20)
+    }
+
+    @ViewBuilder
+    private func metricRow(_ icon: String, _ label: String, _ value: String?, good isGood: Bool?) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: icon).font(.system(size: 13)).foregroundColor(AuthColors.lilac).frame(width: 20)
+            Text(label).font(.custom("Tajawal-Medium", size: 14)).foregroundColor(.white.opacity(0.8))
             Spacer()
-            Text(value ?? "—")
-                .font(.custom("Tajawal-Bold", size: 14))
-                .foregroundColor(.white)
+            if let isGood {
+                Text(isGood ? L("metric_status_good") : L("metric_status_watch"))
+                    .font(.custom("Tajawal-Bold", size: 12)).foregroundColor(isGood ? good : watch)
+            }
+            Text(value ?? "—").font(.custom("Tajawal-Bold", size: 14)).foregroundColor(.white)
+        }
+        .frame(minHeight: 28)
+    }
+}
+
+/// شرائح بتلف لسطر جديد (للمكونات)
+struct FlowChips: View {
+    let items: [String]
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(Array(stride(from: 0, to: items.count, by: 2)), id: \.self) { i in
+                HStack(spacing: 8) {
+                    ForEach(items[i..<min(i + 2, items.count)], id: \.self) { t in
+                        Text(t).font(.custom("Tajawal-Medium", size: 13)).foregroundColor(.white)
+                            .padding(.horizontal, 12).padding(.vertical, 7)
+                            .background(AuthColors.primaryPurple.opacity(0.2)).cornerRadius(14)
+                            .lineLimit(1)
+                    }
+                }
+            }
         }
     }
 }

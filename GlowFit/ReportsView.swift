@@ -2,6 +2,8 @@ import SwiftUI
 
 // MARK: - Reports View
 struct ReportsView: View {
+    /// من نتيجة الفحص: «قارني قبل/بعد» بتفتح التقارير وبتفتح المقارنة فوراً
+    static var openCompareOnAppear = false
     @Environment(\.dismiss) private var dismiss
     @State private var showShare      = false
     @State private var showFilter     = false
@@ -75,6 +77,10 @@ struct ReportsView: View {
         GlowFitAPI.getScanHistory(limit: 20) { history in
             self.scans = history
             self.isLoading = false
+            if Self.openCompareOnAppear {
+                Self.openCompareOnAppear = false
+                if history.count >= 2 { showBeforeAfter = true }
+            }
         }
     }
 }

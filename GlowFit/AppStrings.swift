@@ -5,6 +5,19 @@ import Foundation
 enum AppStrings {
 
     static let ar: [String: String] = [
+        "scan_error_tips": "• صوّري بمكان فيه ضو طبيعي\n• خلي وجهك كله جوا الإطار\n• شيلي النظارة وأي إشي مغطّي الوجه",
+        "scan_try_again": "جرّبي مرة ثانية",
+        "step_preset_moisturizer": "مرطب",
+        "step_preset_sunscreen": "واقي شمس",
+        "scan_improved_points": "تحسّنت +%d نقطة عن الفحص الماضي",
+        "scan_worse_points": "نزلت %d نقطة عن الفحص الماضي",
+        "scan_top_priority": "أهم إشي هلأ",
+        "scan_add_step_to_routine": "زيدي «%@» لروتين %@",
+        "scan_step_added": "انضافت لروتينك",
+        "scan_matching_ingredients": "مكونات بتناسبك",
+        "scan_disclaimer": "النتيجة تقديرية بالذكاء الاصطناعي ومش تشخيص طبي.",
+        "scan_see_routine": "شوفي روتينك",
+        "scan_full_report": "التقرير الكامل",
         "notif_section_today": "اليوم",
         "notif_section_yesterday": "أمس",
         "notif_section_earlier": "قبل هيك",
@@ -708,6 +721,19 @@ enum AppStrings {
     ]
 
     static let en: [String: String] = [
+        "scan_error_tips": "• Use natural light\n• Keep your whole face inside the frame\n• Remove glasses or anything covering your face",
+        "scan_try_again": "Try again",
+        "step_preset_moisturizer": "Moisturizer",
+        "step_preset_sunscreen": "Sunscreen",
+        "scan_improved_points": "Improved +%d points since last scan",
+        "scan_worse_points": "Down %d points since last scan",
+        "scan_top_priority": "Most important now",
+        "scan_add_step_to_routine": "Add “%@” to your %@ routine",
+        "scan_step_added": "Added to your routine",
+        "scan_matching_ingredients": "Ingredients that suit you",
+        "scan_disclaimer": "This is an AI estimate, not a medical diagnosis.",
+        "scan_see_routine": "See your routine",
+        "scan_full_report": "Full report",
         "notif_section_today": "Today",
         "notif_section_yesterday": "Yesterday",
         "notif_section_earlier": "Earlier",

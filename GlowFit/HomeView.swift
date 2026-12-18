@@ -65,6 +65,7 @@ struct HomeView: View {
         .fullScreenCover(isPresented: $showReports) { ReportsScreen() }
         .onAppear {
             RoutineReminders.requestPermission()
+            GlowFitAPI.recordSignupDeviceIfNeeded()
             if let pending = notificationRouter.pendingTab {
                 selectedTab = pending
                 notificationRouter.pendingTab = nil

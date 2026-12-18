@@ -419,6 +419,49 @@ enum GlowFitAPI {
     }
 
     // =====================================================
+    // MARK: - تسجيل جهاز ودولة المستخدمة (مرة وحدة)
+    // =====================================================
+
+    /// بعد الدخول أو فتح التطبيق: إذا signup_platform أو signup_country فاضي، منعبّي الناقص بس.
+    /// الدولة من إعدادات الجوال (Region)، بدون أي إذن موقع.
+    static func recordSignupDeviceIfNeeded() {
+        guard let uid = currentUserId else { return }
+        let doneKey = "gf_signup_device_done_\(uid)"
+        if UserDefaults.standard.bool(forKey: doneKey) { return }
+        ensureFreshToken {
+            guard let token = currentAccessToken,
+                  let url = URL(string: "\(supabaseURL)/rest/v1/profiles?id=eq.\(uid)&select=signup_platform,signup_country") else { return }
+            var get = URLRequest(url: url)
+            get.setValue(anonKey, forHTTPHeaderField: "apikey")
+            get.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+            URLSession.shared.dataTask(with: get) { data, response, _ in
+                guard (response as? HTTPURLResponse)?.statusCode == 200, let data,
+                      let row = (try? JSONSerialization.jsonObject(with: data) as? [[String: Any]])?.first else { return }
+                var patch: [String: Any] = [:]
+                if (row["signup_platform"] as? String ?? "").isEmpty { patch["signup_platform"] = "ios" }
+                if (row["signup_country"] as? String ?? "").isEmpty {
+                    let code = (Locale.current.region?.identifier ?? "").uppercased()
+                    if code.count == 2, code.allSatisfy({ $0.isASCII && $0.isLetter }) { patch["signup_country"] = code }
+                }
+                if patch.isEmpty { UserDefaults.standard.set(true, forKey: doneKey); return }
+                guard let pURL = URL(string: "\(supabaseURL)/rest/v1/profiles?id=eq.\(uid)") else { return }
+                var req = URLRequest(url: pURL)
+                req.httpMethod = "PATCH"
+                req.setValue(anonKey, forHTTPHeaderField: "apikey")
+                req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+                req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+                req.setValue("return=minimal", forHTTPHeaderField: "Prefer")
+                req.httpBody = try? JSONSerialization.data(withJSONObject: patch)
+                URLSession.shared.dataTask(with: req) { _, r, _ in
+                    if let c = (r as? HTTPURLResponse)?.statusCode, (200..<300).contains(c) {
+                        UserDefaults.standard.set(true, forKey: doneKey)
+                    }
+                }.resume()
+            }.resume()
+        }
+    }
+
+    // =====================================================
     // MARK: - تحديث بيانات البروفايل الشخصية
     // =====================================================
 

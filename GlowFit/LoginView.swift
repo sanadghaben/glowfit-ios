@@ -95,7 +95,7 @@ struct LoginView: View {
                                 
                                 Text(L("login_remember_me"))
                                     .font(.custom("Tajawal-Regular", size: 13))
-                                    .foregroundColor(.white.opacity(0.4))
+                                    .foregroundColor(.white.opacity(0.6))
                             }
                         }
                         
@@ -201,7 +201,7 @@ struct LoginView: View {
                             }
                             Text(BiometricAuth.biometryType == .faceID ? L("login_face_id") : L("login_touch_id"))
                                 .font(.custom("Tajawal-Regular", size: 12))
-                                .foregroundColor(.white.opacity(0.4))
+                                .foregroundColor(.white.opacity(0.6))
                         }
                         .padding(.top, 5)
                     }

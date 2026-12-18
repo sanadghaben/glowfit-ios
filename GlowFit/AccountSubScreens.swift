@@ -235,7 +235,7 @@ struct EditField: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(label).font(.custom("Tajawal-Medium", size: 13)).foregroundColor(Color.white.opacity(0.5))
             HStack(spacing: 12) {
-                Image(systemName: icon).font(.system(size: 16)).foregroundColor(Color.white.opacity(0.3)).frame(width: 20)
+                Image(systemName: icon).font(.system(size: 16)).foregroundColor(Color.white.opacity(0.6)).frame(width: 20)
                 TextField("", text: $text).font(.custom("Tajawal-Regular", size: 15)).foregroundColor(.white)
                     .keyboardType(keyboardType).autocapitalization(.none)
             }
@@ -328,7 +328,7 @@ struct LanguageSettingsView: View {
                             Text(lang.flag).font(.system(size: 28))
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(lang.name).font(.custom("Tajawal-Bold", size: 15)).foregroundColor(.white)
-                                Text(lang.local).font(.custom("Tajawal-Regular", size: 12)).foregroundColor(Color.white.opacity(0.4))
+                                Text(lang.local).font(.custom("Tajawal-Regular", size: 12)).foregroundColor(Color.white.opacity(0.6))
                             }
                             Spacer()
                             if selected == lang.id {
@@ -390,7 +390,7 @@ struct PrivacySettingsView: View {
                     }
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Face ID / Touch ID").font(.custom("Tajawal-Medium", size: 14)).foregroundColor(.white)
-                        Text(L("privacy_biometric_login")).font(.custom("Tajawal-Regular", size: 12)).foregroundColor(Color.white.opacity(0.4))
+                        Text(L("privacy_biometric_login")).font(.custom("Tajawal-Regular", size: 12)).foregroundColor(Color.white.opacity(0.6))
                     }
                     Spacer()
                     Toggle("", isOn: $biometric).tint(AuthColors.primaryPurple).labelsHidden()
@@ -414,10 +414,10 @@ struct PrivacySettingsView: View {
                         }
                         VStack(alignment: .leading, spacing: 2) {
                             Text(L("privacy_change_password")).font(.custom("Tajawal-Medium", size: 14)).foregroundColor(.white)
-                            Text(L("privacy_change_password_hint")).font(.custom("Tajawal-Regular", size: 12)).foregroundColor(Color.white.opacity(0.4))
+                            Text(L("privacy_change_password_hint")).font(.custom("Tajawal-Regular", size: 12)).foregroundColor(Color.white.opacity(0.6))
                         }
                         Spacer()
-                        Image(systemName: AppLanguage.forwardChevron).font(.system(size: 13)).foregroundColor(Color.white.opacity(0.3))
+                        Image(systemName: AppLanguage.forwardChevron).font(.system(size: 13)).foregroundColor(Color.white.opacity(0.6))
                     }.padding(16)
                 }
             }
@@ -494,7 +494,7 @@ struct PrivacyLinkRow: View {
             Text(title).font(.custom("Tajawal-Medium", size: 14))
                 .foregroundColor(color == .red ? Color(red: 0.99, green: 0.64, blue: 0.64) : .white)
             Spacer()
-            Image(systemName: AppLanguage.forwardChevron).font(.system(size: 13)).foregroundColor(Color.white.opacity(0.3))
+            Image(systemName: AppLanguage.forwardChevron).font(.system(size: 13)).foregroundColor(Color.white.opacity(0.6))
         }
         .padding(16).background(Color.white.opacity(0.03)).cornerRadius(14)
         .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.white.opacity(0.06), lineWidth: 1))
@@ -626,7 +626,7 @@ struct SupportChannelCard: View {
                 Image(systemName: icon).font(.system(size: 18)).foregroundColor(color)
             }
             Text(label).font(.custom("Tajawal-Bold", size: 12)).foregroundColor(.white).multilineTextAlignment(.center)
-            Text(sub).font(.custom("Tajawal-Regular", size: 10)).foregroundColor(Color.white.opacity(0.4)).multilineTextAlignment(.center)
+            Text(sub).font(.custom("Tajawal-Regular", size: 12)).foregroundColor(Color.white.opacity(0.6)).multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity).padding(.vertical, 16)
         .background(Color.white.opacity(0.03)).cornerRadius(14)

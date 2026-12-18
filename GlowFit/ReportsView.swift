@@ -573,7 +573,7 @@ struct ReportHistoryRow: View {
             }
             VStack(alignment: .leading, spacing: 3) {
                 Text(report.date).font(.custom("Tajawal-Bold", size: 14)).foregroundColor(.white)
-                Text(report.status).font(.custom("Tajawal-Regular", size: 12)).foregroundColor(Color.white.opacity(0.4))
+                Text(report.status).font(.custom("Tajawal-Regular", size: 12)).foregroundColor(Color.white.opacity(0.6))
             }.padding(.horizontal, 12)
             Spacer()
             HStack(spacing: 4) {
@@ -582,7 +582,7 @@ struct ReportHistoryRow: View {
             }
             .foregroundColor(changeColor).padding(.horizontal, 10).padding(.vertical, 5)
             .background(changeColor.opacity(0.1)).cornerRadius(8)
-            Image(systemName: "chevron.left").font(.system(size: 12)).foregroundColor(Color.white.opacity(0.3)).padding(.leading, 8)
+            Image(systemName: "chevron.left").font(.system(size: 12)).foregroundColor(Color.white.opacity(0.6)).padding(.leading, 8)
         }
         .padding(.horizontal, 16).padding(.vertical, 14)
         .overlay(Rectangle().fill(Color.white.opacity(0.04)).frame(height: 1), alignment: .bottom)
@@ -769,11 +769,11 @@ struct ReportDetailSheet: View {
                                     Link(destination: url) {
                                         HStack(spacing: 4) {
                                             Image(systemName: "link").font(.system(size: 9))
-                                            Text(L("scan_source") + source).font(.custom("Tajawal-Regular", size: 10)).underline()
+                                            Text(L("scan_source") + source).font(.custom("Tajawal-Regular", size: 12)).underline()
                                         }
                                     }.foregroundColor(AuthColors.primaryPink.opacity(0.8))
                                 } else {
-                                    Text(L("scan_source") + source).font(.custom("Tajawal-Regular", size: 10)).foregroundColor(.white.opacity(0.35))
+                                    Text(L("scan_source") + source).font(.custom("Tajawal-Regular", size: 12)).foregroundColor(.white.opacity(0.6))
                                 }
                             }
                         }

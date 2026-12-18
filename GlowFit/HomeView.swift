@@ -7,6 +7,8 @@ struct HomeView: View {
     @State private var showStore = false
     /// التقارير صارت شاشة كاملة فوق التطبيق مع زر رجوع (مش تبويب)، زي فحص المنتج
     @State private var showReports = false
+    @State private var showScanChooser = false
+    @State private var showIngredientScanner = false
     @ObservedObject private var notificationRouter = NotificationRouter.shared
 
     init(initialTab: Tab = .home) {
@@ -51,7 +53,7 @@ struct HomeView: View {
 
                 // البانر انشال من فوق شريط التبويبات (التصميم النهائي): صار بآخر التقارير ونتيجة فحص المنتج
                 // Custom Tab Bar
-                CustomTabBar(selectedTab: $selectedTab)
+                CustomTabBar(selectedTab: $selectedTab, onScanTap: { showScanChooser = true })
             }
             .ignoresSafeArea(.all, edges: .bottom)
         }
@@ -60,6 +62,20 @@ struct HomeView: View {
         .sheet(isPresented: $showNotifications) { NotificationsView() }
         .sheet(isPresented: $showStore)         { StoreView() }
         .fullScreenCover(isPresented: $showReports) { ReportsScreen() }
+        .fullScreenCover(isPresented: $showIngredientScanner) { IngredientScannerView() }
+        .sheet(isPresented: $showScanChooser) {
+            ScanChooserSheet(
+                onSkin: {
+                    showScanChooser = false
+                    withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { selectedTab = .scan }
+                },
+                onIngredients: {
+                    showScanChooser = false
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { showIngredientScanner = true }
+                })
+            .presentationDetents([.height(320)])
+            .presentationDragIndicator(.visible)
+        }
         .onAppear {
             RoutineReminders.requestPermission()
             GlowFitAPI.recordSignupDeviceIfNeeded()
@@ -142,6 +158,7 @@ struct HomeContentView: View {
     @Binding var selectedTab: Tab
     @Binding var showNotifications: Bool
     @Binding var showStore: Bool
+    @State private var hasScan: Bool? = nil
 
     var body: some View {
         ScrollView(showsIndicators: false) {
@@ -149,14 +166,16 @@ struct HomeContentView: View {
                 // Header
                 HomeHeaderView(selectedTab: $selectedTab, showNotifications: $showNotifications)
                 
-                // Main Score Card
-                SkinScoreCard(selectedTab: $selectedTab)
-                
-                // Quick Actions
-                QuickActionsView(selectedTab: $selectedTab, showStore: $showStore)
-                
-                // Daily Routine
-                DailyRoutineView(selectedTab: $selectedTab)
+                // Main Score Card (المستخدمة الجديدة بتشوف زر واحد «ابدئي الفحص»)
+                SkinScoreCard(selectedTab: $selectedTab, hasScan: $hasScan)
+
+                if hasScan != false {
+                    // الروتين بينعلّم من الرئيسية مباشرة
+                    DailyRoutineView(selectedTab: $selectedTab)
+
+                    // Quick Actions: ماسح المكونات صار جوا زر الفحص، فمكانه «نصيحة اليوم»
+                    QuickActionsView(selectedTab: $selectedTab, showStore: $showStore)
+                }
                 
                 // Bottom Padding for Tab Bar
                 Color.clear.frame(height: 100)
@@ -252,6 +271,7 @@ struct HomeHeaderView: View {
 
 struct SkinScoreCard: View {
     @Binding var selectedTab: Tab
+    @Binding var hasScan: Bool?
     @State private var progressWidth: CGFloat = 0.0
     @State private var isLoading = true
     @State private var score: Int? = nil
@@ -264,67 +284,72 @@ struct SkinScoreCard: View {
                     ProgressView().tint(.white).frame(maxWidth: .infinity, minHeight: 100)
                 }
             } else if let score = score {
-                cardContainer {
-                    Text(L("home_skin_score_title"))
-                        .font(.custom("Tajawal-Medium", size: 14))
-                        .foregroundColor(Color.white.opacity(0.6))
-
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text("\(score)")
-                            .font(.system(size: 48, weight: .black))
-                            .foregroundStyle(
-                                LinearGradient(colors: [AuthColors.primaryPurple, AuthColors.primaryPink],
-                                               startPoint: .topLeading, endPoint: .bottomTrailing)
-                            )
-                        Text("/ 100")
-                            .font(.custom("Tajawal-Medium", size: 16))
-                            .foregroundColor(Color.white.opacity(0.4))
-                    }
-
-                    GeometryReader { geometry in
-                        ZStack(alignment: .leading) {
-                            RoundedRectangle(cornerRadius: 4).fill(Color.white.opacity(0.08)).frame(height: 4)
-                            RoundedRectangle(cornerRadius: 4)
-                                .fill(LinearGradient(colors: [AuthColors.primaryPurple, AuthColors.primaryPink], startPoint: .leading, endPoint: .trailing))
-                                .frame(width: geometry.size.width * progressWidth, height: 4)
+                // دائرة النتيجة بتفتح التقرير لما تنكبس
+                Button(action: { selectedTab = .reports }) {
+                    cardContainer {
+                        HStack(spacing: 18) {
+                            ZStack {
+                                Circle().stroke(Color.white.opacity(0.08), lineWidth: 8)
+                                Circle().trim(from: 0, to: progressWidth)
+                                    .stroke(LinearGradient(colors: [AuthColors.primaryPurple, AuthColors.primaryPink], startPoint: .topLeading, endPoint: .bottomTrailing),
+                                            style: StrokeStyle(lineWidth: 8, lineCap: .round))
+                                    .rotationEffect(.degrees(-90))
+                                VStack(spacing: 0) {
+                                    Text("\(score)").font(.system(size: 30, weight: .black)).foregroundColor(.white)
+                                    Text(L("score_of_100_short")).font(.custom("Tajawal-Medium", size: 12)).foregroundColor(AuthColors.textSecondary)
+                                }
+                            }
+                            .frame(width: 96, height: 96)
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(L("home_skin_score_title"))
+                                    .font(.custom("Tajawal-Bold", size: 15))
+                                    .foregroundColor(.white)
+                                Text(summary ?? L("home_routine_default_summary"))
+                                    .font(.custom("Tajawal-Regular", size: 13))
+                                    .foregroundColor(AuthColors.textSecondary)
+                                    .multilineTextAlignment(.leading)
+                                    .lineLimit(3)
+                                HStack(spacing: 4) {
+                                    Text(L("home_open_report")).font(.custom("Tajawal-Bold", size: 13))
+                                    Image(systemName: AppLanguage.isArabic ? "chevron.left" : "chevron.right").font(.system(size: 11, weight: .bold))
+                                }
+                                .foregroundColor(AuthColors.lilac)
+                            }
+                            Spacer(minLength: 0)
                         }
                     }
-                    .frame(height: 4)
-                    .padding(.vertical, 4)
-
-                    Text(summary ?? L("home_routine_default_summary"))
-                        .font(.custom("Tajawal-Regular", size: 12))
-                        .foregroundColor(Color.white.opacity(0.5))
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel(String(format: L("score_out_of_100"), score))
                 .onAppear {
                     withAnimation(.easeOut(duration: 1.0).delay(0.2)) {
                         progressWidth = CGFloat(score) / 100
                     }
                 }
             } else {
-                // ما في فحص لسا — دعوة واضحة لعمل الفحص الأول
-                Button(action: {
-                    withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                        selectedTab = .scan
-                    }
-                }) {
-                    cardContainer {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text(L("home_no_scan_yet"))
-                                    .font(.custom("Tajawal-Bold", size: 16))
-                                    .foregroundColor(.white)
-                                Text(L("home_no_scan_cta"))
-                                    .font(.custom("Tajawal-Regular", size: 12))
-                                    .foregroundColor(Color.white.opacity(0.6))
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                            Spacer()
-                            Image(systemName: "arrow.left.circle.fill")
-                                .font(.system(size: 26))
-                                .foregroundColor(AuthColors.primaryPink)
+                // مستخدمة جديدة: زر واحد «ابدئي الفحص» بدل بطاقات فاضية
+                cardContainer {
+                    VStack(spacing: 14) {
+                        Image(systemName: "face.smiling")
+                            .font(.system(size: 40)).foregroundColor(AuthColors.lilac)
+                        Text(L("home_no_scan_yet"))
+                            .font(.custom("Tajawal-Bold", size: 18)).foregroundColor(.white)
+                            .multilineTextAlignment(.center)
+                        Text(L("home_no_scan_cta"))
+                            .font(.custom("Tajawal-Regular", size: 14)).foregroundColor(AuthColors.textSecondary)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Button(action: {
+                            withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { selectedTab = .scan }
+                        }) {
+                            Text(L("home_start_scan"))
+                                .font(.custom("Tajawal-Bold", size: 17)).foregroundColor(.white)
+                                .frame(maxWidth: .infinity, minHeight: 52)
+                                .background(LinearGradient(colors: [AuthColors.primaryPurple, AuthColors.primaryPink], startPoint: .leading, endPoint: .trailing))
+                                .cornerRadius(16)
                         }
                     }
+                    .frame(maxWidth: .infinity)
                 }
             }
         }
@@ -336,6 +361,7 @@ struct SkinScoreCard: View {
             isLoading = false
             score = latest?.skin_health_score
             summary = latest?.summary_text
+            hasScan = latest != nil
         }
     }
 
@@ -361,7 +387,6 @@ struct SkinScoreCard: View {
 struct QuickActionsView: View {
     @Binding var selectedTab: Tab
     @Binding var showStore: Bool
-    @State private var showIngredientScanner = false
     let columns = [
         GridItem(.flexible(), spacing: 12),
         GridItem(.flexible(), spacing: 12)
@@ -369,16 +394,10 @@ struct QuickActionsView: View {
     
     var body: some View {
         LazyVGrid(columns: columns, spacing: 12) {
-            // ماسح المكونات — أول بطاقة بالصف
-            ActionCardView(icon: "🧴", title: L("ingscan_home_title"), subtitle: L("ingscan_home_subtitle"),
-                           badge: L("ingscan_home_new"), action: { showIngredientScanner = true })
-            // ⏸️ "استشارة خبير" و"منتجات مقترحة" مخفيين مؤقتاً — رح نفعّلهم بمرحلة ثانية
-            // ActionCardView(icon: "👩‍⚕️", title: "استشارة خبير", subtitle: "تحدثي مع أخصائي", action: {})
-            ActionCardView(icon: "📊", title: L("home_action_report_title"), subtitle: L("home_action_report_subtitle"), action: { selectedTab = .reports })
-            // ActionCardView(icon: "🛍️", title: "منتجات مقترحة", subtitle: "مناسبة لبشرتك", action: { showStore = true })
-            ActionCardView(icon: "📅", title: L("home_action_routine_title"), subtitle: L("home_action_routine_subtitle"), action: { selectedTab = .routine })
+            ActionCardView(icon: "chart.bar.fill", title: L("home_action_report_title"), subtitle: L("home_action_report_subtitle_new"), action: { selectedTab = .reports })
+            ActionCardView(icon: "calendar", title: L("home_action_routine_title"), subtitle: L("home_action_routine_subtitle_new"), action: { selectedTab = .routine })
         }
-        .fullScreenCover(isPresented: $showIngredientScanner) { IngredientScannerView() }
+        TipOfTheDayCard()
     }
 }
 
@@ -392,16 +411,18 @@ struct ActionCardView: View {
     var body: some View {
         Button(action: action) {
             VStack(spacing: 10) {
-                Text(icon)
-                    .font(.system(size: 28))
+                Image(systemName: icon)
+                    .font(.system(size: 24))
+                    .foregroundColor(AuthColors.lilac)
                 
                 VStack(spacing: 4) {
                     Text(title)
                         .font(.custom("Tajawal-Bold", size: 14))
                         .foregroundColor(.white)
+                        .multilineTextAlignment(.center)
                     Text(subtitle)
-                        .font(.custom("Tajawal-Regular", size: 11))
-                        .foregroundColor(Color.white.opacity(0.3))
+                        .font(.custom("Tajawal-Regular", size: 12))
+                        .foregroundColor(Color.white.opacity(0.6))
                 }
             }
             .padding(.vertical, 20)
@@ -416,7 +437,7 @@ struct ActionCardView: View {
             .overlay(alignment: .topTrailing) {
                 if let badge {
                     Text(badge)
-                        .font(.custom("Tajawal-Bold", size: 10))
+                        .font(.custom("Tajawal-Bold", size: 12))
                         .foregroundColor(.white)
                         .padding(.vertical, 2).padding(.horizontal, 7)
                         .background(AuthColors.primaryPink)
@@ -439,6 +460,10 @@ struct DailyRoutineView: View {
         Calendar.current.component(.hour, from: Date()) >= 16 // بعد 4 العصر بيصير روتين مسائي
     }
     private var segmentTitle: String { isEveningNow ? L("home_routine_evening") : L("home_routine_morning") }
+    /// أول 3 خطوات جاية بس، والمخلّص بيختفي
+    private var upcoming: [GlowFitAPI.RoutineStepData] { Array(steps.filter { !completedIds.contains($0.id) }.prefix(3)) }
+    private var doneCount: Int { steps.filter { completedIds.contains($0.id) }.count }
+    private var hiddenCount: Int { max(0, steps.count - doneCount - upcoming.count) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -446,12 +471,19 @@ struct DailyRoutineView: View {
                 Text(segmentTitle)
                     .font(.custom("Tajawal-Bold", size: 16))
                     .foregroundColor(.white)
+                if !steps.isEmpty {
+                    Text(String(format: L("routine_progress_of"), doneCount, steps.count))
+                        .font(.custom("Tajawal-Bold", size: 13)).foregroundColor(AuthColors.lilac)
+                        .padding(.horizontal, 8).padding(.vertical, 3)
+                        .background(AuthColors.primaryPurple.opacity(0.18)).cornerRadius(8)
+                }
                 Spacer()
                 Button(L("home_view_all")) {
                     withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { selectedTab = .routine }
                 }
                 .font(.custom("Tajawal-Medium", size: 13))
-                .foregroundColor(AuthColors.primaryPurple)
+                .foregroundColor(AuthColors.lilac)
+                .frame(minHeight: 44)
             }
 
             if isLoading {
@@ -474,18 +506,39 @@ struct DailyRoutineView: View {
             } else if steps.isEmpty {
                 Text(isEveningNow ? L("home_no_evening_routine") : L("home_no_morning_routine"))
                     .font(.custom("Tajawal-Regular", size: 13))
-                    .foregroundColor(.white.opacity(0.4))
+                    .foregroundColor(.white.opacity(0.6))
             } else {
                 VStack(spacing: 10) {
-                    ForEach(steps) { step in
-                        RoutineItemView(
-                            icon: step.icon ?? "✨",
-                            iconBgColor: AuthColors.primaryPurple.opacity(0.15),
-                            title: step.displayTitle ?? L("routine_step_default_name"),
-                            time: step.products?.name ?? (step.displayNote ?? ""),
-                            isCompleted: completedIds.contains(step.id)
-                        )
-                        .onTapGesture { toggle(step.id) }
+                    if upcoming.isEmpty {
+                        HStack(spacing: 10) {
+                            Image(systemName: "checkmark.seal.fill").foregroundColor(AuthColors.success)
+                            Text(L("routine_all_done_today")).font(.custom("Tajawal-Medium", size: 14)).foregroundColor(.white)
+                            Spacer()
+                        }
+                        .padding(16).background(Color.white.opacity(0.04)).cornerRadius(14)
+                    }
+                    ForEach(upcoming) { step in
+                        Button(action: { toggle(step.id) }) {
+                            RoutineItemView(
+                                icon: step.icon ?? "✨",
+                                iconBgColor: AuthColors.primaryPurple.opacity(0.15),
+                                title: step.displayTitle ?? L("routine_step_default_name"),
+                                time: step.products?.name ?? (step.displayNote ?? ""),
+                                isCompleted: completedIds.contains(step.id)
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        .transition(.opacity)
+                    }
+                    if hiddenCount > 0 {
+                        Button(action: {
+                            withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { selectedTab = .routine }
+                        }) {
+                            Text(String(format: L("home_more_steps"), hiddenCount))
+                                .font(.custom("Tajawal-Bold", size: 14)).foregroundColor(AuthColors.lilac)
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                                .background(Color.white.opacity(0.04)).cornerRadius(12)
+                        }
                     }
                 }
             }
@@ -543,7 +596,7 @@ struct RoutineItemView: View {
                     .foregroundColor(.white)
                 Text(time)
                     .font(.custom("Tajawal-Regular", size: 12))
-                    .foregroundColor(Color.white.opacity(0.3))
+                    .foregroundColor(Color.white.opacity(0.6))
             }
             
             Spacer()
@@ -551,7 +604,7 @@ struct RoutineItemView: View {
             // Checkbox
             ZStack {
                 Circle()
-                    .stroke(isCompleted ? Color.clear : Color.white.opacity(0.15), lineWidth: 2)
+                    .stroke(isCompleted ? Color.clear : Color.white.opacity(0.35), lineWidth: 2)
                     .frame(width: 24, height: 24)
                 
                 if isCompleted {
@@ -595,6 +648,8 @@ enum Tab {
 
 struct CustomTabBar: View {
     @Binding var selectedTab: Tab
+    /// زر الفحص بالنص بيسأل: بشرة ولا مكونات
+    var onScanTap: (() -> Void)? = nil
     
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -618,6 +673,7 @@ struct CustomTabBar: View {
                 // Prominent Center Scan Button
                 VStack(spacing: 4) {
                     Button(action: {
+                        if let onScanTap { onScanTap(); return }
                         withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
                             selectedTab = .scan
                         }
@@ -648,8 +704,8 @@ struct CustomTabBar: View {
                     .offset(y: -20) // Floating effect without getting clipped
                     
                     Text(L("home_quick_scan"))
-                        .font(.custom("Tajawal-Medium", size: 10))
-                        .foregroundColor(selectedTab == .scan ? AuthColors.primaryPurple : Color.white.opacity(0.3))
+                        .font(.custom("Tajawal-Medium", size: 12))
+                        .foregroundColor(selectedTab == .scan ? AuthColors.lilac : Color.white.opacity(0.65))
                         .offset(y: -12)
                 }
                 .frame(maxWidth: .infinity)
@@ -685,7 +741,7 @@ struct TabBarItem: View {
                 Image(systemName: icon)
                     .font(.system(size: 20))
                 Text(title)
-                    .font(.custom("Tajawal-Medium", size: 10))
+                    .font(.custom("Tajawal-Medium", size: 12))
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 10)
@@ -693,11 +749,75 @@ struct TabBarItem: View {
                 RoundedRectangle(cornerRadius: 14)
                     .fill(isSelected ? AuthColors.primaryPurple.opacity(0.15) : Color.clear)
             )
-            .foregroundColor(isSelected ? AuthColors.primaryPurple : Color.white.opacity(0.3))
+            .foregroundColor(isSelected ? AuthColors.lilac : Color.white.opacity(0.65))
         }
     }
 }
 
 #Preview {
     HomeView()
+}
+
+// MARK: - زر الفحص بالنص: بشرة ولا مكونات
+struct ScanChooserSheet: View {
+    let onSkin: () -> Void
+    let onIngredients: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(L("scan_chooser_title"))
+                .font(.custom("Tajawal-Bold", size: 20)).foregroundColor(.white)
+                .padding(.top, 24)
+            option(icon: "face.smiling", title: L("scan_chooser_skin"), sub: L("scan_chooser_skin_sub"), action: onSkin)
+            option(icon: "text.viewfinder", title: L("scan_chooser_ingredients"), sub: L("scan_chooser_ingredients_sub"), action: onIngredients)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 20)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(AuthColors.background.ignoresSafeArea())
+        .autoLayoutDirection()
+    }
+
+    private func option(icon: String, title: String, sub: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                Image(systemName: icon).font(.system(size: 22)).foregroundColor(AuthColors.lilac)
+                    .frame(width: 48, height: 48)
+                    .background(AuthColors.primaryPurple.opacity(0.18)).cornerRadius(14)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title).font(.custom("Tajawal-Bold", size: 16)).foregroundColor(.white)
+                    Text(sub).font(.custom("Tajawal-Regular", size: 13)).foregroundColor(AuthColors.textSecondary)
+                        .multilineTextAlignment(.leading)
+                }
+                Spacer()
+                Image(systemName: AppLanguage.isArabic ? "chevron.left" : "chevron.right").foregroundColor(AuthColors.textMuted)
+            }
+            .padding(14)
+            .background(Color.white.opacity(0.05)).cornerRadius(18)
+            .overlay(RoundedRectangle(cornerRadius: 18).stroke(Color.white.opacity(0.08), lineWidth: 1))
+        }
+    }
+}
+
+// MARK: - نصيحة اليوم (مكان ماسح المكونات بالرئيسية)
+struct TipOfTheDayCard: View {
+    private var tip: String {
+        let day = Calendar.current.ordinality(of: .day, in: .year, for: Date()) ?? 1
+        return L("home_tip_\((day % 6) + 1)")
+    }
+    var body: some View {
+        HStack(alignment: .top, spacing: 14) {
+            Image(systemName: "lightbulb.fill").font(.system(size: 18)).foregroundColor(AuthColors.warning)
+                .frame(width: 40, height: 40).background(AuthColors.warning.opacity(0.12)).clipShape(Circle())
+            VStack(alignment: .leading, spacing: 4) {
+                Text(L("routine_tip_of_day")).font(.custom("Tajawal-Bold", size: 14)).foregroundColor(.white)
+                Text(tip).font(.custom("Tajawal-Regular", size: 13)).foregroundColor(AuthColors.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(16)
+        .background(Color.white.opacity(0.03)).cornerRadius(18)
+        .overlay(RoundedRectangle(cornerRadius: 18).stroke(Color.white.opacity(0.06), lineWidth: 1))
+    }
 }

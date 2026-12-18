@@ -358,7 +358,7 @@ private struct ScannerReviewStep: View {
                                     .environment(\.layoutDirection, .leftToRight)
                                 Spacer()
                                 Button { ingredients.remove(at: idx) } label: {
-                                    Image(systemName: "xmark.circle.fill").foregroundColor(Color.white.opacity(0.35))
+                                    Image(systemName: "xmark.circle.fill").foregroundColor(Color.white.opacity(0.6))
                                 }
                                 .accessibilityLabel(L("ingscan_remove"))
                             }

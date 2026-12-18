@@ -280,7 +280,7 @@ struct CommunityPostCard: View {
                     }
                     Spacer()
                     Text(post.kind.label)
-                        .font(.custom("Tajawal-Medium", size: 11)).foregroundColor(CommunityColors.muted)
+                        .font(.custom("Tajawal-Medium", size: 12)).foregroundColor(CommunityColors.muted)
                         .padding(.horizontal, 10).padding(.vertical, 3)
                         .background(CommunityColors.chip).clipShape(Capsule())
                 }
@@ -495,7 +495,7 @@ struct ApplicationSteps: View {
                 VStack(spacing: 4) {
                     Capsule().fill(i <= step ? AnyShapeStyle(LinearGradient(colors: [AuthColors.primaryPurple, AuthColors.primaryPink], startPoint: .leading, endPoint: .trailing)) : AnyShapeStyle(Color.white.opacity(0.1)))
                         .frame(height: 4)
-                    Text(L("community_step_\(i)")).font(.custom("Tajawal-Regular", size: 11))
+                    Text(L("community_step_\(i)")).font(.custom("Tajawal-Regular", size: 12))
                         .foregroundColor(i <= step ? CommunityColors.text : CommunityColors.muted)
                 }
             }

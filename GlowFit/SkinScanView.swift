@@ -479,7 +479,7 @@ struct SkinScanResultView: View {
                                     .font(.custom("Tajawal-Bold", size: 32))
                                     .foregroundColor(.white)
                                 Text(L("scan_out_of_100"))
-                                    .font(.custom("Tajawal-Regular", size: 11))
+                                    .font(.custom("Tajawal-Regular", size: 12))
                                     .foregroundColor(.white.opacity(0.5))
                             }
                         }
@@ -568,15 +568,15 @@ struct SkinScanResultView: View {
                                                     Image(systemName: "link")
                                                         .font(.system(size: 10))
                                                     Text(L("scan_source") + source)
-                                                        .font(.custom("Tajawal-Regular", size: 11))
+                                                        .font(.custom("Tajawal-Regular", size: 12))
                                                         .underline()
                                                 }
                                             }
                                             .foregroundColor(AuthColors.primaryPink.opacity(0.8))
                                         } else {
                                             Text(L("scan_source") + source)
-                                                .font(.custom("Tajawal-Regular", size: 11))
-                                                .foregroundColor(.white.opacity(0.35))
+                                                .font(.custom("Tajawal-Regular", size: 12))
+                                                .foregroundColor(.white.opacity(0.6))
                                         }
                                     }
                                 }
@@ -621,7 +621,7 @@ struct SkinScanResultView: View {
                                     VStack(alignment: .trailing, spacing: 4) {
                                         Text(product.name ?? "").font(.custom("Tajawal-Bold", size: 13)).foregroundColor(.white)
                                         if let ingredient = product.key_ingredient {
-                                            Text(ingredient).font(.custom("Tajawal-Regular", size: 11)).foregroundColor(.white.opacity(0.5))
+                                            Text(ingredient).font(.custom("Tajawal-Regular", size: 12)).foregroundColor(.white.opacity(0.5))
                                         }
                                     }
                                     Spacer()

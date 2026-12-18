@@ -123,7 +123,7 @@ struct CustomTextField: View {
                 if isSecure {
                     Button(action: { showPassword.toggle() }) {
                         Image(systemName: showPassword ? "eye.slash.fill" : "eye.fill")
-                            .foregroundColor(.white.opacity(0.3))
+                            .foregroundColor(.white.opacity(0.6))
                             .font(.system(size: 16))
                     }
                 }

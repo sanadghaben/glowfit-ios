@@ -109,10 +109,10 @@ struct MyPostsView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
                 Text("\(mp.post.kind.label) · \(mp.post.timeAgo)")
-                    .font(.custom("Tajawal-Regular", size: 11)).foregroundColor(CommunityColors.muted)
+                    .font(.custom("Tajawal-Regular", size: 12)).foregroundColor(CommunityColors.muted)
                 Spacer()
                 Text(mp.status.label)
-                    .font(.custom("Tajawal-Bold", size: 11)).foregroundColor(mp.status.color)
+                    .font(.custom("Tajawal-Bold", size: 12)).foregroundColor(mp.status.color)
                     .padding(.horizontal, 10).padding(.vertical, 2)
                     .background(mp.status.color.opacity(0.13)).clipShape(Capsule())
             }

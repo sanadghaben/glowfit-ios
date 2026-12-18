@@ -72,7 +72,7 @@ struct SplashView: View {
                     
                     Text(L("splash_loading"))
                         .font(.custom("Tajawal-Light", size: 12, relativeTo: .caption))
-                        .foregroundColor(Color.white.opacity(0.35))
+                        .foregroundColor(Color.white.opacity(0.6))
                         .tracking(1)
                 }
                 .opacity(textOpacity)

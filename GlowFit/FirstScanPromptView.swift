@@ -65,7 +65,7 @@ struct FirstScanPromptView: View {
                 }) {
                     Text(L("first_scan_skip"))
                         .font(.custom("Tajawal-Medium", size: 14))
-                        .foregroundColor(.white.opacity(0.4))
+                        .foregroundColor(.white.opacity(0.6))
                 }
                 .padding(.bottom, 24)
             }

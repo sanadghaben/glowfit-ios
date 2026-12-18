@@ -240,7 +240,7 @@ struct ImprovementRow: View {
                     .padding(.horizontal, 8).padding(.vertical, 4)
                     .background((isImproved ? Color(red: 0.29, green: 0.77, blue: 0.50) : Color(red: 0.97, green: 0.44, blue: 0.44)).opacity(0.1)).cornerRadius(6)
                 } else {
-                    Text(L("before_after_no_change")).font(.custom("Tajawal-Medium", size: 12)).foregroundColor(.white.opacity(0.4))
+                    Text(L("before_after_no_change")).font(.custom("Tajawal-Medium", size: 12)).foregroundColor(.white.opacity(0.6))
                 }
             }
             GeometryReader { geo in
@@ -255,9 +255,9 @@ struct ImprovementRow: View {
             }
             .frame(height: 12)
             HStack {
-                Text(String(format: L("before_after_before_percent"), before)).font(.custom("Tajawal-Regular", size: 11)).foregroundColor(Color.white.opacity(0.35))
+                Text(String(format: L("before_after_before_percent"), before)).font(.custom("Tajawal-Regular", size: 12)).foregroundColor(Color.white.opacity(0.6))
                 Spacer()
-                Text(String(format: L("before_after_after_percent"), after)).font(.custom("Tajawal-Bold", size: 11)).foregroundColor(color)
+                Text(String(format: L("before_after_after_percent"), after)).font(.custom("Tajawal-Bold", size: 12)).foregroundColor(color)
             }
         }
         .padding(14).background(Color.white.opacity(0.03)).cornerRadius(14)

@@ -68,7 +68,7 @@ struct NotificationsView: View {
                         Text("🔔").font(.system(size: 52))
                         Text(L("notif_empty_title")).font(.custom("Tajawal-Bold", size: 18)).foregroundColor(.white)
                         Text(L("notif_empty_sub"))
-                            .font(.custom("Tajawal-Regular", size: 14)).foregroundColor(Color.white.opacity(0.4))
+                            .font(.custom("Tajawal-Regular", size: 14)).foregroundColor(Color.white.opacity(0.6))
                     }
                     Spacer()
                 } else {
@@ -280,7 +280,7 @@ struct NotifRow: View {
                     .lineSpacing(3)
                     .lineLimit(3)
                 Text(GlowFitAPI.humanRelativeDate(notif.created_at))
-                    .font(.custom("Tajawal-Regular", size: 11))
+                    .font(.custom("Tajawal-Regular", size: 12))
                     .foregroundColor(Color.white.opacity(0.25))
                     .padding(.top, 2)
             }

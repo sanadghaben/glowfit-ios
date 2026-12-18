@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 
 // MARK: - Routine View
 struct RoutineView: View {
@@ -154,7 +155,7 @@ struct RoutineView: View {
         group.notify(queue: .main) {
             if new.mode == .none {
                 // الخطوة الجديدة ما إلها id لسا، فمنعلّمها بعد ما تنحمّل
-                GlowFitAPI.getMyRoutines { r, st in
+                GlowFitAPI.getMyRoutines { _, st in
                     for s in st where s.displayTitle == new.title && !allSteps.contains(where: { $0.id == s.id }) {
                         RoutineReminderPrefs.setMuted(true, stepId: s.id)
                     }

@@ -45,7 +45,8 @@ struct NotificationsView: View {
     }
 
     /// تقسيم حسب اليوم: اليوم / أمس / قبل هيك
-    private var sections: [(title: String, items: [GlowFitAPI.AppNotification])] {
+    struct DaySection { let title: String; let items: [GlowFitAPI.AppNotification] }
+    private var sections: [DaySection] {
         _ = readTick
         let cal = Calendar.current
         var today: [GlowFitAPI.AppNotification] = [], yesterday: [GlowFitAPI.AppNotification] = [], older: [GlowFitAPI.AppNotification] = []
@@ -53,7 +54,9 @@ struct NotificationsView: View {
             let d = GlowFitAPI.parseSupabaseDate(n.created_at) ?? .distantPast
             if cal.isDateInToday(d) { today.append(n) } else if cal.isDateInYesterday(d) { yesterday.append(n) } else { older.append(n) }
         }
-        return [(L("notif_section_today"), today), (L("notif_section_yesterday"), yesterday), (L("notif_section_earlier"), older)]
+        return [DaySection(title: L("notif_section_today"), items: today),
+                DaySection(title: L("notif_section_yesterday"), items: yesterday),
+                DaySection(title: L("notif_section_earlier"), items: older)]
             .filter { !$0.items.isEmpty }
     }
 

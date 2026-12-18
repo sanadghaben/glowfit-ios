@@ -393,11 +393,13 @@ struct QuickActionsView: View {
     ]
     
     var body: some View {
+        VStack(spacing: 12) {
         LazyVGrid(columns: columns, spacing: 12) {
             ActionCardView(icon: "chart.bar.fill", title: L("home_action_report_title"), subtitle: L("home_action_report_subtitle_new"), action: { selectedTab = .reports })
             ActionCardView(icon: "calendar", title: L("home_action_routine_title"), subtitle: L("home_action_routine_subtitle_new"), action: { selectedTab = .routine })
         }
         TipOfTheDayCard()
+        }
     }
 }
 

@@ -180,8 +180,8 @@ struct NewStepRequest {
     let note: String
     /// "morning" و/أو "evening"
     let targets: [String]
-    /// لكل روتين: بعد أي خطوة (nil = بالآخر، "" = بالأول)
-    let afterStepId: [String: String?]
+    /// لكل روتين: بعد أي خطوة ("" = بالأول). إذا الروتين مش موجود بالقاموس = بالآخر
+    let afterStepId: [String: String]
     let mode: StepReminderMode
     let morningTime: String
     let eveningTime: String
@@ -208,9 +208,11 @@ struct AddCustomStepSheet: View {
 
     let iconOptions = ["✨", "🧴", "💧", "🧼", "☀️", "🌙", "🧖‍♀️", "💆‍♀️", "🍯", "🧊"]
     /// «اختاري بسرعة»: بتعبّي الاسم والأيقونة
-    let presets: [(key: String, icon: String)] = [
-        ("step_preset_toner", "💧"), ("step_preset_serum", "✨"), ("step_preset_eye_cream", "👁️"),
-        ("step_preset_exfoliant", "🧽"), ("step_preset_mask", "🧖‍♀️"),
+    struct Preset: Identifiable { let key: String; let icon: String; var id: String { key } }
+    let presets: [Preset] = [
+        Preset(key: "step_preset_toner", icon: "💧"), Preset(key: "step_preset_serum", icon: "✨"),
+        Preset(key: "step_preset_eye_cream", icon: "👁️"), Preset(key: "step_preset_exfoliant", icon: "🧽"),
+        Preset(key: "step_preset_mask", icon: "🧖‍♀️"),
     ]
 
     init(isMorning: Bool, morningSteps: [GlowFitAPI.RoutineStepData], eveningSteps: [GlowFitAPI.RoutineStepData],
@@ -237,7 +239,7 @@ struct AddCustomStepSheet: View {
             section(L("step_quick_pick")) {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
-                        ForEach(presets, id: \.key) { p in
+                        ForEach(presets) { p in
                             Button {
                                 title = L(p.key); icon = p.icon
                             } label: {
@@ -317,8 +319,8 @@ struct AddCustomStepSheet: View {
 
             SheetPrimaryButton(title: L("routine_add_step_button"), enabled: !trimmedTitle.isEmpty) {
                 let targets: [String] = target == .both ? ["morning", "evening"] : [target.rawValue]
-                var afterMap: [String: String?] = [:]
-                if target != .both { afterMap[target.rawValue] = after == "__end" ? nil : after }
+                var afterMap: [String: String] = [:]
+                if target != .both, after != "__end" { afterMap[target.rawValue] = after }
                 onAdd(NewStepRequest(title: trimmedTitle, icon: icon, note: note, targets: targets, afterStepId: afterMap,
                                      mode: mode, morningTime: RoutineTimeRange.hhmm(morningTime),
                                      eveningTime: RoutineTimeRange.hhmm(eveningTime)))

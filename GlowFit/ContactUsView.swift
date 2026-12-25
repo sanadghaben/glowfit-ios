@@ -22,7 +22,7 @@ struct ContactUsView: View {
             }
 
             // Divider label
-            HStack { Rectangle().fill(Color.white.opacity(0.06)).frame(height: 1); Text(L("contact_or_send_message")).font(.custom("Tajawal-Regular",size:12)).foregroundColor(Color.white.opacity(0.3)).fixedSize(); Rectangle().fill(Color.white.opacity(0.06)).frame(height:1) }
+            HStack { Rectangle().fill(Color.white.opacity(0.06)).frame(height: 1); Text(L("contact_or_send_message")).font(.custom("Tajawal-Regular",size:12)).foregroundColor(Color.white.opacity(0.6)).fixedSize(); Rectangle().fill(Color.white.opacity(0.06)).frame(height:1) }
 
             // Topic picker
             VStack(alignment: .leading, spacing: 8) {
@@ -62,7 +62,7 @@ struct ContactUsView: View {
                     if message.isEmpty {
                         Text(L("contact_message_placeholder")).font(.custom("Tajawal-Regular",size:15)).foregroundColor(Color.white.opacity(0.2)).padding(22)
                     }
-                    Text("\(message.count)/500").font(.system(size:11)).foregroundColor(Color.white.opacity(0.3)).padding(10)
+                    Text("\(message.count)/500").font(.system(size:11)).foregroundColor(Color.white.opacity(0.6)).padding(10)
                 }
             }
 
@@ -92,7 +92,7 @@ struct ContactUsView: View {
             // Response time note
             HStack(spacing:6) {
                 Image(systemName:"clock.fill").font(.system(size:12)).foregroundColor(AuthColors.primaryPurple)
-                Text(L("contact_reply_time")).font(.custom("Tajawal-Regular",size:12)).foregroundColor(Color.white.opacity(0.4))
+                Text(L("contact_reply_time")).font(.custom("Tajawal-Regular",size:12)).foregroundColor(Color.white.opacity(0.6))
             }
             .frame(maxWidth:.infinity)
         }
@@ -130,7 +130,7 @@ struct ChannelCard: View {
                     Image(systemName:icon).font(.system(size:18)).foregroundColor(color)
                 }
                 Text(label).font(.custom("Tajawal-Bold",size:12)).foregroundColor(.white).multilineTextAlignment(.center)
-                Text(sub).font(.custom("Tajawal-Regular",size:10)).foregroundColor(Color.white.opacity(0.4)).multilineTextAlignment(.center)
+                Text(sub).font(.custom("Tajawal-Regular",size:10)).foregroundColor(Color.white.opacity(0.6)).multilineTextAlignment(.center)
             }
             .frame(maxWidth:.infinity).padding(.vertical,16)
             .background(Color.white.opacity(0.03))

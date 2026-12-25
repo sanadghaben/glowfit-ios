@@ -27,7 +27,7 @@ struct SplashView: View {
                     .padding(.bottom, 30)
                 
                 // App Name
-                Text("GlowFit AI")
+                Text("GlowFit")
                     .font(.custom("Tajawal-Black", size: 40, relativeTo: .largeTitle))
                     .fontWeight(.black)
                     .foregroundStyle(
@@ -72,7 +72,7 @@ struct SplashView: View {
                     
                     Text(L("splash_loading"))
                         .font(.custom("Tajawal-Light", size: 12, relativeTo: .caption))
-                        .foregroundColor(Color.white.opacity(0.35))
+                        .foregroundColor(Color.white.opacity(0.6))
                         .tracking(1)
                 }
                 .opacity(textOpacity)
@@ -191,22 +191,10 @@ struct LogoContainer: View {
                 )
                 .frame(width: 230, height: 230)
             
-            // The actual Logo
-            // TODO: استبدل هذا المكون بصورة الشعار الخاصة بك في المستقبل عبر: Image("logo_name")
-            VStack(spacing: 8) {
-                Image(systemName: "sparkles")
-                    .font(.system(size: 60, weight: .thin))
-                    .foregroundStyle(
-                        LinearGradient(colors: [.purple, .pink], startPoint: .top, endPoint: .bottom)
-                    )
-                    .shadow(color: .pink.opacity(0.5), radius: 15)
-                
-                Text("GlowFit")
-                    .font(.system(size: 32, weight: .black))
-                    .foregroundStyle(
-                        LinearGradient(colors: [.white, .pink.opacity(0.8)], startPoint: .top, endPoint: .bottom)
-                    )
-            }
+            // الشعار الجديد (التصميم النهائي)
+            Image("GlowFitMark")
+                .resizable()
+                .scaledToFit()
             .frame(width: 150, height: 150)
             .shadow(color: Color.pink.opacity(0.3), radius: 25)
         }

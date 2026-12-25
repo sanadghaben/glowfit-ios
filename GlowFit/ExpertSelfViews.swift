@@ -133,7 +133,7 @@ struct EditExpertProfileView: View {
             }
             .font(.custom("Tajawal-Regular", size: 14)).padding(.horizontal, 14).frame(minHeight: 46)
             .background(CommunityColors.card.opacity(0.6)).cornerRadius(12)
-            Text(note).font(.custom("Tajawal-Regular", size: 11)).foregroundColor(CommunityColors.muted)
+            Text(note).font(.custom("Tajawal-Regular", size: 12)).foregroundColor(CommunityColors.muted)
         }
     }
 
@@ -181,7 +181,7 @@ struct ExpertSupportChatView: View {
                     .frame(width: 38, height: 38).clipShape(Circle())
                     VStack(alignment: .leading, spacing: 0) {
                         Text(L("community_admin_name")).font(.custom("Tajawal-Bold", size: 15)).foregroundColor(CommunityColors.text)
-                        Text(L("community_admin_reply_time")).font(.custom("Tajawal-Regular", size: 11)).foregroundColor(CommunityColors.muted)
+                        Text(L("community_admin_reply_time")).font(.custom("Tajawal-Regular", size: 12)).foregroundColor(CommunityColors.muted)
                     }
                     Spacer()
                 }
@@ -192,7 +192,7 @@ struct ExpertSupportChatView: View {
                     ScrollView {
                         LazyVStack(spacing: 8) {
                             Text(L("community_admin_private_note"))
-                                .font(.custom("Tajawal-Regular", size: 11)).foregroundColor(CommunityColors.muted)
+                                .font(.custom("Tajawal-Regular", size: 12)).foregroundColor(CommunityColors.muted)
                                 .multilineTextAlignment(.center).padding(.vertical, 10)
                             ForEach(messages) { m in bubble(m).id(m.id) }
                         }
@@ -241,7 +241,7 @@ struct ExpertSupportChatView: View {
             if !m.fromAdmin { Spacer(minLength: 50) }
             VStack(alignment: .leading, spacing: 4) {
                 Text(m.body).font(.custom("Tajawal-Regular", size: 14)).foregroundColor(.white)
-                Text(GlowFitAPI.humanRelativeDate(m.createdAt)).font(.custom("Tajawal-Regular", size: 10)).foregroundColor(.white.opacity(0.6))
+                Text(GlowFitAPI.humanRelativeDate(m.createdAt)).font(.custom("Tajawal-Regular", size: 12)).foregroundColor(.white.opacity(0.6))
             }
             .padding(.horizontal, 12).padding(.vertical, 9)
             .background(m.fromAdmin ? AnyShapeStyle(CommunityColors.card)
@@ -356,7 +356,7 @@ struct CommunityAccountRows: View {
         VStack(spacing: 0) {
             SettingsRow(icon: "bookmark.fill", iconBg: AuthColors.primaryPink.opacity(0.15), iconColor: AuthColors.primaryPink,
                         title: L("community_saved_title"), subtitle: L("community_saved_subtitle")) {
-                Image(systemName: AppLanguage.forwardChevron).font(.system(size: 14)).foregroundColor(Color.white.opacity(0.3))
+                Image(systemName: AppLanguage.forwardChevron).font(.system(size: 14)).foregroundColor(Color.white.opacity(0.6))
             }
             .onTapGesture { showSaved = true }
 
@@ -364,7 +364,7 @@ struct CommunityAccountRows: View {
 
             SettingsRow(icon: "hand.raised.fill", iconBg: Color.red.opacity(0.12), iconColor: .red,
                         title: L("community_blocked_title"), subtitle: L("community_blocked_subtitle")) {
-                Image(systemName: AppLanguage.forwardChevron).font(.system(size: 14)).foregroundColor(Color.white.opacity(0.3))
+                Image(systemName: AppLanguage.forwardChevron).font(.system(size: 14)).foregroundColor(Color.white.opacity(0.6))
             }
             .onTapGesture { showBlocked = true }
 

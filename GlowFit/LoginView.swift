@@ -4,7 +4,6 @@ import LocalAuthentication
 struct LoginView: View {
     @State private var email = ""
     @State private var password = ""
-    @State private var rememberMe = true
     
     @State private var emailError: String? = nil
     @State private var passwordError: String? = nil
@@ -36,15 +35,13 @@ struct LoginView: View {
                                 .shadow(color: AuthColors.primaryPurple.opacity(0.15), radius: 20)
                             
                             // Placeholder for Logo
-                            Image(systemName: "sparkles")
-                                .font(.system(size: 40))
-                                .foregroundStyle(
-                                    LinearGradient(colors: [AuthColors.primaryPurple, AuthColors.primaryPink], startPoint: .topLeading, endPoint: .bottomTrailing)
-                                )
+                            Image("GlowFitMark")
+                                .resizable().scaledToFit()
+                                .frame(width: 64, height: 64)
                         }
                         .padding(.bottom, 4)
                         
-                        Text("GlowFit AI")
+                        Text("GlowFit")
                             .font(.custom("Tajawal-Black", size: 28))
                             .fontWeight(.black)
                             .foregroundStyle(
@@ -57,6 +54,22 @@ struct LoginView: View {
                     }
                     .padding(.bottom, 10)
                     
+                    // Apple وGoogle فوق بأزرار كبيرة، والإيميل تحت (التصميم النهائي)
+                    VStack(spacing: 12) {
+                        BigSocialButton(title: L("login_with_apple"), systemImage: "applelogo", filled: true, action: { loginWithApple() })
+                        BigSocialButton(title: L("login_with_google"), text: "G", filled: false, action: { loginWithGoogle() })
+                    }
+
+                    HStack {
+                        Rectangle().fill(Color.white.opacity(0.1)).frame(height: 1)
+                        Text(L("login_or_email"))
+                            .font(.custom("Tajawal-Regular", size: 13))
+                            .foregroundColor(AuthColors.textSecondary)
+                            .padding(.horizontal, 10)
+                        Rectangle().fill(Color.white.opacity(0.1)).frame(height: 1)
+                    }
+                    .padding(.vertical, 6)
+
                     // Inputs
                     VStack(alignment: .leading, spacing: 18) {
                         VStack(alignment: .leading, spacing: 8) {
@@ -76,35 +89,13 @@ struct LoginView: View {
                     
                     // Forgot Password & Remember Me
                     HStack {
-                        Button(action: {
-                            rememberMe.toggle()
-                        }) {
-                            HStack(spacing: 8) {
-                                RoundedRectangle(cornerRadius: 6)
-                                    .fill(rememberMe ? LinearGradient(colors: [AuthColors.primaryPurple, AuthColors.primaryPink], startPoint: .topLeading, endPoint: .bottomTrailing) : LinearGradient(colors: [AuthColors.inputBackground], startPoint: .top, endPoint: .bottom))
-                                    .frame(width: 20, height: 20)
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 6).stroke(rememberMe ? .clear : Color.white.opacity(0.15), lineWidth: 1)
-                                    )
-                                    .overlay(
-                                        Image(systemName: "checkmark")
-                                            .font(.system(size: 10, weight: .bold))
-                                            .foregroundColor(.white)
-                                            .opacity(rememberMe ? 1 : 0)
-                                    )
-                                
-                                Text(L("login_remember_me"))
-                                    .font(.custom("Tajawal-Regular", size: 13))
-                                    .foregroundColor(.white.opacity(0.4))
-                            }
-                        }
-                        
                         Spacer()
                         
                         NavigationLink(destination: ForgotPasswordView()) {
                             Text(L("login_forgot_password"))
                                 .font(.custom("Tajawal-Medium", size: 13))
-                                .foregroundColor(AuthColors.primaryPurple.opacity(0.7))
+                                .foregroundColor(AuthColors.lilac)
+                                .frame(minHeight: 44)
                         }
                     }
                     .padding(.top, -5)
@@ -168,23 +159,6 @@ struct LoginView: View {
                         .transition(.opacity)
                     }
                     
-                    // Divider
-                    HStack {
-                        Rectangle().fill(Color.white.opacity(0.06)).frame(height: 1)
-                        Text(L("login_or"))
-                            .font(.custom("Tajawal-Regular", size: 13))
-                            .foregroundColor(AuthColors.textSecondary)
-                            .padding(.horizontal, 10)
-                        Rectangle().fill(Color.white.opacity(0.06)).frame(height: 1)
-                    }
-                    .padding(.vertical, 10)
-                    
-                    // Social Buttons
-                    HStack(spacing: 12) {
-                        SocialButton(title: "Google", iconName: "G", isSystemImage: false, action: { loginWithGoogle() })
-                        SocialButton(title: "Apple", iconName: "applelogo", isSystemImage: true, action: { loginWithApple() })
-                    }
-                    
                     // Biometric
                     if showBiometricOption {
                         VStack(spacing: 8) {
@@ -201,7 +175,7 @@ struct LoginView: View {
                             }
                             Text(BiometricAuth.biometryType == .faceID ? L("login_face_id") : L("login_touch_id"))
                                 .font(.custom("Tajawal-Regular", size: 12))
-                                .foregroundColor(.white.opacity(0.4))
+                                .foregroundColor(.white.opacity(0.6))
                         }
                         .padding(.top, 5)
                     }

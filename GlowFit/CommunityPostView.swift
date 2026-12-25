@@ -45,7 +45,7 @@ struct CommunityPostView: View {
                         .buttonStyle(.plain)
 
                         Text(post.kind.label)
-                            .font(.custom("Tajawal-Medium", size: 11)).foregroundColor(CommunityColors.muted)
+                            .font(.custom("Tajawal-Medium", size: 12)).foregroundColor(CommunityColors.muted)
                             .padding(.horizontal, 10).padding(.vertical, 3)
                             .background(CommunityColors.chip).clipShape(Capsule())
 

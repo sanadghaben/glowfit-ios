@@ -461,6 +461,33 @@ enum GlowFitAPI {
         }
     }
 
+    /// آخر مرة فتح فيها المستخدم التطبيق — بنحدّث profiles.last_opened_at لصف المستخدم نفسه بس.
+    /// مرة وحدة كل ساعة كحد أقصى عشان ما نكثّر الطلبات. لو العمود لسا مش موجود (400) ما بيصير إشي.
+    static func recordLastOpened() {
+        guard let uid = currentUserId else { return }
+        let key = "gf_last_opened_sent_at"
+        let last = UserDefaults.standard.double(forKey: key)
+        let now = Date()
+        if last > 0, now.timeIntervalSince1970 - last < 3600 { return }
+        ensureFreshToken {
+            guard let token = currentAccessToken,
+                  let url = URL(string: "\(supabaseURL)/rest/v1/profiles?id=eq.\(uid)") else { return }
+            let iso = ISO8601DateFormatter().string(from: now)
+            var req = URLRequest(url: url)
+            req.httpMethod = "PATCH"
+            req.setValue(anonKey, forHTTPHeaderField: "apikey")
+            req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            req.setValue("return=minimal", forHTTPHeaderField: "Prefer")
+            req.httpBody = try? JSONSerialization.data(withJSONObject: ["last_opened_at": iso])
+            URLSession.shared.dataTask(with: req) { _, r, _ in
+                if let c = (r as? HTTPURLResponse)?.statusCode, (200..<300).contains(c) {
+                    UserDefaults.standard.set(now.timeIntervalSince1970, forKey: key)
+                }
+            }.resume()
+        }
+    }
+
     // =====================================================
     // MARK: - تحديث بيانات البروفايل الشخصية
     // =====================================================
@@ -635,6 +662,8 @@ enum GlowFitAPI {
         let skin_health_score: Int?
         let summary_text: String?
         let concerns: [String]?
+        /// السيرفر بيرجّعها بهالاسم بنتيجة الفحص الجديد (acne, dryness, ...)
+        let concern_tags: [String]?
         let recommendations: [String]?
         let problems_and_solutions: [ProblemSolution]?
         let recommended_products: [RecommendedProduct]?
@@ -646,7 +675,7 @@ enum GlowFitAPI {
         enum CodingKeys: String, CodingKey {
             case type_skin, estimated_age, moisture_level, pores_condition, dark_circles_percentage,
                  pigmentation, sensitivity, acne_percentage, fine_lines_percentage, skin_health_score,
-                 summary_text, concerns, recommendations, problems_and_solutions, recommended_products,
+                 summary_text, concerns, concern_tags, recommendations, problems_and_solutions, recommended_products,
                  comparison, scan_id, error
         }
     }

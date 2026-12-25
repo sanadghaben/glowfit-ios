@@ -115,7 +115,7 @@ struct ExpertProfileView: View {
                 ForEach(posts) { p in
                     NavigationLink(value: p) {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("\(p.kind.label) · \(p.timeAgo)").font(.custom("Tajawal-Regular", size: 11)).foregroundColor(CommunityColors.muted)
+                            Text("\(p.kind.label) · \(p.timeAgo)").font(.custom("Tajawal-Regular", size: 12)).foregroundColor(CommunityColors.muted)
                             Text(p.title).font(.custom("Tajawal-Bold", size: 15)).foregroundColor(CommunityColors.text)
                                 .multilineTextAlignment(.leading)
                         }
@@ -139,14 +139,14 @@ struct ExpertProfileView: View {
             if let note {
                 CommunityInfoNote(text: note)
             }
-            Text(L("community_no_dm_note")).font(.custom("Tajawal-Regular", size: 11)).foregroundColor(CommunityColors.muted)
+            Text(L("community_no_dm_note")).font(.custom("Tajawal-Regular", size: 12)).foregroundColor(CommunityColors.muted)
         }
     }
 
     private func stat(_ value: String, _ label: String) -> some View {
         VStack(spacing: 2) {
             Text(value).font(.custom("Tajawal-ExtraBold", size: 17)).foregroundColor(CommunityColors.text)
-            Text(label).font(.custom("Tajawal-Regular", size: 11)).foregroundColor(CommunityColors.muted)
+            Text(label).font(.custom("Tajawal-Regular", size: 12)).foregroundColor(CommunityColors.muted)
         }
         .frame(maxWidth: .infinity)
     }

@@ -68,7 +68,7 @@ struct SubscriptionManagementView: View {
             }
 
             Text(L("sub_cancel_note"))
-                .font(.custom("Tajawal-Regular",size:11)).foregroundColor(Color.white.opacity(0.3))
+                .font(.custom("Tajawal-Regular",size:11)).foregroundColor(Color.white.opacity(0.6))
                 .frame(maxWidth:.infinity).multilineTextAlignment(.center)
         }
         .alert(L("sub_cancel"), isPresented: $showCancelAlert) {
@@ -97,7 +97,7 @@ struct PlanCard: View {
                 Spacer()
                 VStack(alignment:.trailing,spacing:1) {
                     Text(price).font(.custom("Tajawal-Bold",size:16)).foregroundColor(isSelected ? AuthColors.primaryPurple : .white)
-                    Text(period).font(.custom("Tajawal-Regular",size:11)).foregroundColor(Color.white.opacity(0.4))
+                    Text(period).font(.custom("Tajawal-Regular",size:11)).foregroundColor(Color.white.opacity(0.6))
                 }
             }
             .padding(16)
@@ -162,11 +162,11 @@ struct SkinTypeUpdateView: View {
                 VStack(spacing: 10) {
                     Text(L("skin_profile_source_note"))
                         .font(.custom("Tajawal-Regular", size: 12))
-                        .foregroundColor(.white.opacity(0.4))
+                        .foregroundColor(.white.opacity(0.6))
                         .multilineTextAlignment(.center)
                     Text(L("skin_profile_update_note"))
                         .font(.custom("Tajawal-Regular", size: 12))
-                        .foregroundColor(.white.opacity(0.4))
+                        .foregroundColor(.white.opacity(0.6))
                         .multilineTextAlignment(.center)
                 }
                 .padding(.top, 10)

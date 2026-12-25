@@ -110,7 +110,7 @@ struct ExpertApplyView: View {
                                 Button { type = k } label: {
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(k.applyLabel).font(.custom("Tajawal-Bold", size: 13)).foregroundColor(CommunityColors.text)
-                                        Text(k.applyNote).font(.custom("Tajawal-Regular", size: 11)).foregroundColor(k.color)
+                                        Text(k.applyNote).font(.custom("Tajawal-Regular", size: 12)).foregroundColor(k.color)
                                     }
                                     .padding(12).frame(maxWidth: .infinity, minHeight: 58, alignment: .leading)
                                     .background(on ? CommunityColors.selectedChip : CommunityColors.card).cornerRadius(12)

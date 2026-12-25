@@ -69,7 +69,7 @@ struct CartView: View {
                         Image(systemName: "cart").font(.system(size: 60)).foregroundColor(Color.white.opacity(0.2))
                         Text(L("cart_empty")).font(.custom("Tajawal-Bold", size: 20)).foregroundColor(.white)
                         Text(L("cart_empty_cta"))
-                            .font(.custom("Tajawal-Regular", size: 14)).foregroundColor(Color.white.opacity(0.4))
+                            .font(.custom("Tajawal-Regular", size: 14)).foregroundColor(Color.white.opacity(0.6))
                             .multilineTextAlignment(.center).padding(.horizontal, 40)
                         Button(action: { dismiss() }) {
                             Text(L("cart_back_to_store"))
@@ -200,7 +200,7 @@ struct CartItemRow: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
                     Text(item.product.brand ?? "")
-                        .font(.custom("Tajawal-Regular", size: 12)).foregroundColor(Color.white.opacity(0.4))
+                        .font(.custom("Tajawal-Regular", size: 12)).foregroundColor(Color.white.opacity(0.6))
                     Spacer()
                     Button(action: { cart.remove(item) }) {
                         Image(systemName: "trash").font(.system(size: 14)).foregroundColor(Color.red.opacity(0.7))
@@ -385,7 +385,7 @@ struct OrderCard: View {
                     Text(String(format: L("orders_number_format"), String(order.id.prefix(8))))
                         .font(.custom("Tajawal-Bold", size: 16)).foregroundColor(.white)
                     Text(GlowFitAPI.humanRelativeDate(order.created_at))
-                        .font(.custom("Tajawal-Regular", size: 12)).foregroundColor(Color.white.opacity(0.4))
+                        .font(.custom("Tajawal-Regular", size: 12)).foregroundColor(Color.white.opacity(0.6))
                 }
                 Spacer()
                 Text(status.label)
@@ -413,7 +413,7 @@ struct OrderCard: View {
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 4) {
-                    Text(L("cart_total")).font(.custom("Tajawal-Regular", size: 12)).foregroundColor(Color.white.opacity(0.4))
+                    Text(L("cart_total")).font(.custom("Tajawal-Regular", size: 12)).foregroundColor(Color.white.opacity(0.6))
                     Text(String(format: L("cart_price_format"), Int(order.total_price ?? 0))).font(.custom("Tajawal-Bold", size: 15)).foregroundColor(.white)
                 }
             }

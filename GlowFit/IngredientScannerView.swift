@@ -330,6 +330,30 @@ private struct ScannerReviewStep: View {
     let productName: String
     let onBack: () -> Void
     let onAnalyze: () -> Void
+    /// المراجعة: تعديل اسم مكوّن، زيادة مكوّن ناقص، وتعليم «مش متأكدة» (بينبعت للتحليل عادي)
+    @State private var editing: Int? = nil
+    @State private var editText = ""
+    @State private var newName = ""
+    @State private var unsure: Set<String> = []
+    @FocusState private var focus: Bool
+
+    private func commitEdit() {
+        if let i = editing, ingredients.indices.contains(i) {
+            let t = editText.trimmingCharacters(in: .whitespaces)
+            if !t.isEmpty {
+                if unsure.remove(ingredients[i]) != nil { unsure.insert(t) }
+                ingredients[i] = t
+            }
+        }
+        editing = nil
+    }
+
+    private func addNew() {
+        let t = newName.trimmingCharacters(in: .whitespaces)
+        guard !t.isEmpty, !ingredients.contains(where: { $0.caseInsensitiveCompare(t) == .orderedSame }) else { newName = ""; return }
+        ingredients.append(t)
+        newName = ""
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -353,16 +377,54 @@ private struct ScannerReviewStep: View {
                 CardBox {
                     VStack(spacing: 0) {
                         ForEach(Array(ingredients.enumerated()), id: \.offset) { idx, name in
-                            HStack {
-                                Text(name).font(.custom("Tajawal-Medium", size: 15)).foregroundColor(.white)
-                                    .environment(\.layoutDirection, .leftToRight)
-                                Spacer()
-                                Button { ingredients.remove(at: idx) } label: {
-                                    Image(systemName: "xmark.circle.fill").foregroundColor(Color.white.opacity(0.35))
+                            HStack(spacing: 8) {
+                                if editing == idx {
+                                    TextField("", text: $editText)
+                                        .font(.custom("Tajawal-Medium", size: 15)).foregroundColor(.white)
+                                        .environment(\.layoutDirection, .leftToRight)
+                                        .focused($focus)
+                                        .submitLabel(.done)
+                                        .onSubmit(commitEdit)
+                                    Button(action: commitEdit) {
+                                        Image(systemName: "checkmark.circle.fill").foregroundColor(AuthColors.success)
+                                            .frame(width: 44, height: 44)
+                                    }
+                                    .accessibilityLabel(L("routine_save"))
+                                } else {
+                                    Button {
+                                        commitEdit()
+                                        editing = idx; editText = name; focus = true
+                                    } label: {
+                                        HStack(spacing: 6) {
+                                            Text(name).font(.custom("Tajawal-Medium", size: 15)).foregroundColor(.white)
+                                                .environment(\.layoutDirection, .leftToRight)
+                                            Image(systemName: "pencil").font(.system(size: 11)).foregroundColor(AuthColors.textMuted)
+                                        }
+                                    }
+                                    .accessibilityLabel(String(format: L("ingscan_edit_name"), name))
+                                    Spacer()
+                                    Button {
+                                        if unsure.contains(name) { unsure.remove(name) } else { unsure.insert(name) }
+                                    } label: {
+                                        Text(L("ingscan_unsure"))
+                                            .font(.custom("Tajawal-Bold", size: 12))
+                                            .foregroundColor(unsure.contains(name) ? .black : AuthColors.warning)
+                                            .padding(.horizontal, 10).padding(.vertical, 5)
+                                            .background(unsure.contains(name) ? AuthColors.warning : AuthColors.warning.opacity(0.12))
+                                            .cornerRadius(10)
+                                            .frame(minHeight: 44)
+                                    }
+                                    Button {
+                                        unsure.remove(name)
+                                        ingredients.remove(at: idx)
+                                    } label: {
+                                        Image(systemName: "xmark.circle.fill").foregroundColor(Color.white.opacity(0.6))
+                                            .frame(width: 44, height: 44)
+                                    }
+                                    .accessibilityLabel(L("ingscan_remove"))
                                 }
-                                .accessibilityLabel(L("ingscan_remove"))
                             }
-                            .padding(.vertical, 13).padding(.horizontal, 16)
+                            .padding(.vertical, 2).padding(.horizontal, 16)
                             if idx < ingredients.count - 1 {
                                 Divider().background(AuthColors.cardBorder)
                             }
@@ -370,13 +432,35 @@ private struct ScannerReviewStep: View {
                     }
                 }
                 .padding(.horizontal, 20).padding(.top, 18)
+
+                // زيادة مكوّن ناقص
+                HStack(spacing: 8) {
+                    TextField(L("ingscan_add_placeholder"), text: $newName)
+                        .font(.custom("Tajawal-Medium", size: 15)).foregroundColor(.white)
+                        .padding(.horizontal, 14).frame(minHeight: 48)
+                        .background(Color.white.opacity(0.05)).cornerRadius(12)
+                        .submitLabel(.done).onSubmit(addNew)
+                    Button(action: addNew) {
+                        Label(L("ingscan_add"), systemImage: "plus")
+                            .font(.custom("Tajawal-Bold", size: 14)).foregroundColor(.white)
+                            .padding(.horizontal, 14).frame(minHeight: 48)
+                            .background(AuthColors.primaryPurple.opacity(0.35)).cornerRadius(12)
+                    }
+                    .disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+                .padding(.horizontal, 20).padding(.top, 12)
+
+                if !unsure.isEmpty {
+                    Text(L("ingscan_unsure_note"))
+                        .font(.custom("Tajawal-Regular", size: 12)).foregroundColor(AuthColors.textSecondary)
+                        .padding(.horizontal, 24).padding(.top, 8)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
 
             VStack(spacing: 8) {
-                GradientButton(title: L("ingscan_analyze"), icon: "sparkles", action: onAnalyze)
+                GradientButton(title: L("ingscan_analyze"), icon: "sparkles", action: { commitEdit(); onAnalyze() })
                     .disabled(ingredients.isEmpty).opacity(ingredients.isEmpty ? 0.5 : 1)
-                // بانر (مكان الإعلان): مرتبط بنفس مكوّن التطبيق وبيختفي للمشتركات
-                PremiumAwareBannerAd(adUnitID: PremiumAwareBannerAd.productionBannerAdUnitID)
             }
             .padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 12)
         }
@@ -461,7 +545,8 @@ private struct ScannerResultStep: View {
     let productName: String
     let onNew: () -> Void
     let onClose: () -> Void
-    @State private var open: Set<String> = []
+    // «انتبهي منها» و«تعارضات» مفتوحين من الأول
+    @State private var open: Set<String> = ["bad", "conf"]
 
     var body: some View {
         VStack(spacing: 0) {
@@ -516,10 +601,11 @@ private struct ScannerResultStep: View {
                         .foregroundColor(AuthColors.textSecondary).multilineTextAlignment(.center).padding(.top, 4)
 
                     GradientButton(title: L("ingscan_new"), icon: "camera.viewfinder", action: onNew).padding(.top, 6)
+                    // بانر بآخر صفحة النتيجة (مش ثابت تحت)
+                    PremiumAwareBannerAd(adUnitID: PremiumAwareBannerAd.productionBannerAdUnitID).padding(.top, 8)
                 }
                 .padding(.horizontal, 20).padding(.bottom, 16)
             }
-            PremiumAwareBannerAd(adUnitID: PremiumAwareBannerAd.productionBannerAdUnitID).padding(.bottom, 8)
         }
     }
 

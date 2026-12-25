@@ -19,7 +19,10 @@ struct GlowFitApp: App {
             ContentView()
                 .id(languageOverride) // يجبر SwiftUI يعيد بناء كل شاشات التطبيق من الصفر فور تغيير اللغة
                 .onChange(of: scenePhase) { _, phase in
-                    if phase == .active { AppDelegate.requestTrackingPermissionThenStartAds() }
+                    if phase == .active {
+                        AppDelegate.requestTrackingPermissionThenStartAds()
+                        GlowFitAPI.recordLastOpened()
+                    }
                 }
         }
     }

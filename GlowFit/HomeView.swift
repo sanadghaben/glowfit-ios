@@ -399,6 +399,7 @@ struct QuickActionsView: View {
             ActionCardView(icon: "calendar", title: L("home_action_routine_title"), subtitle: L("home_action_routine_subtitle_new"), action: { selectedTab = .routine })
         }
         TipOfTheDayCard()
+        InviteFriendCard()
         }
     }
 }

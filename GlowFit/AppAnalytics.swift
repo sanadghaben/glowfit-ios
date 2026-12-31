@@ -29,4 +29,14 @@ enum AppAnalytics {
 
     static func login(method: String)  { log(AnalyticsEventLogin, [AnalyticsParameterMethod: method]) }
     static func signUp(method: String) { log(AnalyticsEventSignUp, [AnalyticsParameterMethod: method]) }
+
+    /// حساب جديد بـ Apple/Google؟ (انعمل بآخر دقيقتين حسب created_at من Supabase)
+    static func isNewUser(_ user: [String: Any]) -> Bool {
+        guard let created = user["created_at"] as? String else { return false }
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let date = f.date(from: created) ?? ISO8601DateFormatter().date(from: created)
+        guard let date else { return false }
+        return Date().timeIntervalSince(date) < 120
+    }
 }

@@ -268,6 +268,7 @@ struct SignupView: View {
             generalError = nil
             isLoading = true
         }
+        AppAnalytics.log("signup_start", ["method": "email"])
         
         var formattedPhone = phone.trimmingCharacters(in: .whitespacesAndNewlines)
         if formattedPhone.hasPrefix("0") {
@@ -389,6 +390,7 @@ struct SignupView: View {
         guard !isGoogleLoading else { return }
         isGoogleLoading = true
         generalError = nil
+        AppAnalytics.log("signup_start", ["method": "google"])
         GoogleAuthManager.signIn { result in
             isGoogleLoading = false
             switch result {
@@ -402,6 +404,7 @@ struct SignupView: View {
 
     private func signupWithApple() {
         generalError = nil
+        AppAnalytics.log("signup_start", ["method": "apple"])
         AppleAuthManager.shared.signIn { result in
             switch result {
             case .success:

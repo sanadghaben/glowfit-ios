@@ -22,6 +22,7 @@ struct GlowFitApp: App {
                     if phase == .active {
                         AppDelegate.requestTrackingPermissionThenStartAds()
                         GlowFitAPI.recordLastOpened()
+                        AppAnalytics.log("app_open")
                     }
                 }
         }

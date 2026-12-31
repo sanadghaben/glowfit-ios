@@ -41,6 +41,8 @@ struct ReportsView: View {
                         // أزرار أسبوعي/شهري/سنوي انشالت لأنها ما كانت بتغيّر إشي
                         SkinScoreRingCard(latest: scans[0], previousScore: scans.count > 1 ? scans[1].skin_health_score : nil,
                                           showBeforeAfter: $showBeforeAfter)
+                        // بطاقة «درجة بشرتي» للستوري
+                        ShareScoreButtons(data: ScoreCardData(history: scans[0]), shareSource: "reports", showInvite: false)
                         AIRecommendationCard(latest: scans[0], openRoutine: openRoutine)
                         ReportsMetricsGrid(latest: scans[0], visibleMetrics: selectedMetrics)
                         WeeklyProgressChart(scans: filteredScans)

@@ -5,6 +5,13 @@ import Foundation
 enum AppStrings {
 
     static let ar: [String: String] = [
+        "share_card_title": "درجة بشرتي",
+        "share_card_disclaimer": "نتيجة تقديرية، وليست تشخيصاً طبياً",
+        "share_card_text": "درجة بشرتي %d/100 على GlowFit AI ✨ جرّبي:",
+        "invite_text": "شوفي مين بشرتها أحسن 😄 أنا عملت فحص على GlowFit AI، جرّبي وقوليلي درجتك:",
+        "share_my_score": "شاركي درجتك",
+        "invite_friend": "تحدّي صاحبتك",
+        "invite_card_sub": "شوفي مين بشرتها أحسن",
         "ingscan_unsure": "مش متأكدة",
         "ingscan_unsure_note": "المكونات اللي معلّمة «مش متأكدة» بتنفحص عادي، بس تأكدي منها على العلبة.",
         "ingscan_add_placeholder": "زيدي مكوّن ناقص",
@@ -726,6 +733,13 @@ enum AppStrings {
     ]
 
     static let en: [String: String] = [
+        "share_card_title": "My skin score",
+        "share_card_disclaimer": "An estimate, not a medical diagnosis",
+        "share_card_text": "My skin score is %d/100 on GlowFit AI ✨ Try it:",
+        "invite_text": "Let’s see whose skin scores better 😄 I scanned mine on GlowFit AI. Try it and tell me your score:",
+        "share_my_score": "Share my score",
+        "invite_friend": "Challenge a friend",
+        "invite_card_sub": "See whose skin scores better",
         "ingscan_unsure": "Not sure",
         "ingscan_unsure_note": "Ingredients marked “Not sure” are still analyzed; double-check them on the pack.",
         "ingscan_add_placeholder": "Add a missing ingredient",

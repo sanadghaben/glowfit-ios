@@ -257,6 +257,7 @@ enum GlowFitAPI {
                     let expiresIn = json["expires_in"] as? Int ?? 3600
                     saveSession(accessToken: accessToken, refreshToken: refreshToken, userId: userId, email: userEmail, expiresIn: expiresIn)
                     AppAnalytics.signUp(method: "email")
+                    AppAnalytics.log("signup_done", ["method": "email"])
                     completion(.success(()))
 
                 } else {
@@ -757,6 +758,7 @@ enum GlowFitAPI {
             // نحفظ آخر نتيجة فحص محلياً عشان تضل متاحة حتى لو المستخدمة طلعت من الشاشة ورجعت
             UserDefaults.standard.set(data, forKey: "gf_last_scan_result")
             AppAnalytics.log("skin_scan_completed")
+            ReviewPrompt.recordSuccessfulScan(score: result.skin_health_score)
             finish(.success(result))
         }.resume()
         } // نهاية ensureFreshToken
@@ -1265,6 +1267,10 @@ enum GlowFitAPI {
                     let expiresIn = json["expires_in"] as? Int ?? 3600
                     saveSession(accessToken: accessToken, refreshToken: refreshToken, userId: userId, email: userEmail, expiresIn: expiresIn)
                     AppAnalytics.login(method: "apple")
+                    if AppAnalytics.isNewUser(user) {
+                        AppAnalytics.signUp(method: "apple")
+                        AppAnalytics.log("signup_done", ["method": "apple"])
+                    }
                     completion(.success(()))
                 } else {
                     let msg = (json["msg"] as? String) ?? (json["error_description"] as? String) ?? L("api_apple_login_failed_generic")
@@ -1308,6 +1314,10 @@ enum GlowFitAPI {
                     let expiresIn = json["expires_in"] as? Int ?? 3600
                     saveSession(accessToken: accessToken, refreshToken: refreshToken, userId: userId, email: userEmail, expiresIn: expiresIn)
                     AppAnalytics.login(method: "google")
+                    if AppAnalytics.isNewUser(user) {
+                        AppAnalytics.signUp(method: "google")
+                        AppAnalytics.log("signup_done", ["method": "google"])
+                    }
                     completion(.success(()))
                 } else {
                     let msg = (json["msg"] as? String) ?? (json["error_description"] as? String) ?? L("api_google_login_failed_generic")

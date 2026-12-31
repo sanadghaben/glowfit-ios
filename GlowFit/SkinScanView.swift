@@ -22,6 +22,7 @@ struct SkinScanView: View {
     @State private var quotaTick = 0          // بنغيّره عشان الشاشة تعيد حساب الملاحظة
     @State private var showAdPrompt = false   // رسالة "للحصول على فحص آخر شوفي إعلان مجاني"
     @State private var pendingOpen: (() -> Void)? = nil
+    @State private var lastResultScore: Int? = nil   // درجة آخر فحص جديد (لطلب التقييم لما تسكّر النتيجة)
 
     /// لازم تشوف إعلان قبل الفحص الجاي؟
     private var needsAd: Bool {
@@ -286,8 +287,12 @@ struct SkinScanView: View {
             Task { await handleSelectedPhoto(newItem) }
         }
         .sheet(item: $scanResult, onDismiss: {
+            let score = lastResultScore
+            lastResultScore = nil
             // الإعلان بملء الشاشة بعد ما تسكّر النتيجة (مع حد 10 دقايق وبدون أول يوم)
             if SkinScanResultView.skipAdOnce { SkinScanResultView.skipAdOnce = false; return }
+            // طلب التقييم (مرة وحدة بعد الفحص الثاني، والدرجة 60+): وقتها بلا إعلان
+            if ReviewPrompt.maybeAsk(score: score) { return }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { InterstitialAdManager.shared.showIfAppropriate() }
         }) { result in
             SkinScanResultView(result: result, onDismiss: { scanResult = nil })
@@ -419,6 +424,7 @@ struct SkinScanView: View {
                 }
                 ScanQuota.serverScansToday += 1
                 quotaTick += 1
+                lastResultScore = scan.skin_health_score
                 scanResult = scan
                 cachedResultExists = true
             case .failure(let message):
@@ -630,6 +636,10 @@ struct SkinScanResultView: View {
                             FlowChips(items: ingredients)
                         }
                     }
+
+                    // شاركي درجتك + تحدّي صاحبتك
+                    ShareScoreButtons(data: result.skin_health_score == nil ? nil : ScoreCardData(result: result), shareSource: "result")
+                        .padding(.horizontal, 20)
 
                     Text(L("scan_disclaimer"))
                         .font(.custom("Tajawal-Regular", size: 12)).foregroundColor(AuthColors.textMuted)
